@@ -1,30 +1,159 @@
-# TSA bug filing
+# OncoAgent - AI-Powered Oncology Assistant
 
-TSA bug filing file has been configured: tsaoptions.json. Official builds are required to have TSA bug filing enabled by default. [Learn more](https://aka.ms/OBTSA)
+A React TypeScript frontend with FastAPI Python backend for an AI-powered oncology assistant.
 
-# Introduction
+## Quick Start with Dev Containers
 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project.
+This project is configured to run in VS Code dev containers with Docker Compose for easy development.
 
-# Getting Started
+### Prerequisites
 
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
+- [Docker](https://docs.docker.com/get-docker/)
+- [VS Code](https://code.visualstudio.com/)
+- [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
 
-1. Installation process
-2. Software dependencies
-3. Latest releases
-4. API references
+### Getting Started
 
-# Build and Test
+1. **Open in VS Code:**
+   ```bash
+   code .
+   ```
 
-TODO: Describe and show how to build your code and run the tests.
+2. **Open in Dev Container:**
+   - Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac)
+   - Type "Dev Containers: Reopen in Container"
+   - Select the option and wait for the container to build
 
-# Contribute
+3. **Start the services:**
+   
+   In the VS Code terminal, start both services:
+   ```bash
+   # Start backend (in one terminal)
+   cd backend
+   uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
-TODO: Explain how other users and developers can contribute to make your code better.
+   # Start frontend (in another terminal)
+   cd frontend
+   npm start
+   ```
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
+4. **Access the application:**
+   - Frontend: http://localhost:3000
+   - Backend API: http://localhost:8000
+   - API Documentation: http://localhost:8000/docs
 
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## Project Structure
+
+```
+hack2025_oncoagent/
+├── .devcontainer/              # Dev container configuration
+│   ├── devcontainer.json       # Main dev container config
+│   ├── docker-compose.yml      # Multi-service setup
+│   ├── Dockerfile              # Dev container image
+│   └── post-create.sh          # Setup script
+├── backend/                    # FastAPI Python backend
+│   ├── main.py                 # Main API application
+│   ├── requirements.txt        # Python dependencies
+│   └── Dockerfile.dev          # Backend dev Dockerfile
+├── frontend/                   # React TypeScript frontend
+│   ├── public/                 # Static assets
+│   ├── src/                    # Source code
+│   │   ├── App.tsx             # Main React component
+│   │   ├── App.css             # Styling
+│   │   ├── index.tsx           # React entry point
+│   │   └── index.css           # Global styles
+│   ├── package.json            # Node.js dependencies
+│   ├── tsconfig.json           # TypeScript configuration
+│   └── Dockerfile.dev          # Frontend dev Dockerfile
+└── README.md                   # This file
+```
+
+## Development Workflow
+
+### Backend Development
+
+The FastAPI backend is located in the `backend/` directory:
+
+- **Main file:** `main.py` - Contains the FastAPI application
+- **Dependencies:** Listed in `requirements.txt`
+- **Development server:** Runs on port 8000 with auto-reload
+- **API Documentation:** Available at http://localhost:8000/docs
+
+### Frontend Development
+
+The React TypeScript frontend is located in the `frontend/` directory:
+
+- **Main component:** `App.tsx` - Contains the chat interface
+- **Styling:** `App.css` and `index.css`
+- **Development server:** Runs on port 3000 with hot reload
+- **Proxy setup:** Configured to proxy API calls to backend
+
+### API Endpoints
+
+Current backend endpoints:
+
+- `GET /` - Health check
+- `GET /health` - Detailed health status
+- `POST /ask` - Submit questions (returns fixed response for now)
+
+## Current Features
+
+### Frontend
+- Clean, responsive chat interface
+- Text area for question input
+- Submit and clear buttons
+- Loading states and error handling
+- Response display with timestamps
+
+### Backend
+- CORS-enabled FastAPI application
+- Pydantic models for request/response validation
+- Health check endpoints
+- Fixed response for demonstration (ready for LLM integration)
+
+## Next Steps
+
+This is a foundation ready for:
+
+1. **LLM Integration:** Replace the fixed response in `/ask` endpoint with actual LLM calls
+2. **Azure Deployment:** 
+   - Frontend → Azure Static Web Apps
+   - Backend → Azure Container Apps
+3. **Enhanced Features:**
+   - Chat history
+   - User authentication
+   - Advanced oncology-specific features
+   - File upload capabilities
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Port conflicts:** Make sure ports 3000 and 8000 are available
+2. **Container build fails:** Try rebuilding with `Dev Containers: Rebuild Container`
+3. **Dependencies not installed:** Check that the post-create script ran successfully
+
+### Manual Setup (without dev containers)
+
+If you prefer to run without dev containers:
+
+```bash
+# Backend
+cd backend
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+
+# Frontend (in another terminal)
+cd frontend
+npm install
+npm start
+```
+
+## Contributing
+
+1. Create a feature branch
+2. Make your changes
+3. Test in the dev container environment
+4. Submit a pull request
