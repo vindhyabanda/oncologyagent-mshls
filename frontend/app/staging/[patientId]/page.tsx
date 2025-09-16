@@ -1,4 +1,4 @@
-import { PatientStagingWorkspace } from "@/components/patient-staging-workspace"
+import { PatientStagingWorkspaceSimple } from "@/components/patient-staging-workspace-simple"
 import { Button } from "@/components/ui/button"
 import { Activity, ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -41,7 +41,7 @@ export default function StagingPage({ params }: StagingPageProps) {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-6">
-        <PatientStagingWorkspace patientId={params.patientId} />
+        <PatientStagingWorkspaceSimple patientId={params.patientId} />
       </main>
     </div>
   )

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,7 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Upload, FileText, Brain, Scan, Download, Maximize, X } from "lucide-react"
 import { FileUploadArea } from "@/components/file-upload-area"
 import { DicomViewer } from "@/components/dicom-viewer"
-import { EnhancedDicomViewer } from "@/components/enhanced-dicom-viewer"
+import { CornerstoneDicomViewer } from "@/components/cornerstone-dicom-viewer"
+import { FallbackDicomViewer } from "@/components/fallback-dicom-viewer"
+import { SmartDicomViewer } from "@/components/smart-dicom-viewer"
+import { ErrorBoundary } from "@/components/error-boundary"
 
 interface PatientStagingWorkspaceProps {
   patientId: string
@@ -56,6 +59,43 @@ const patientData = {
         uploadDate: "2024-01-14",
         preview: "/pathology-report-document.jpg",
       },
+      // Add the actual DICOM files from the PAT40121 directory
+      {
+        id: 5,
+        name: "PAT40121-MG-71300000-101.dcm",
+        type: "DICOM",
+        size: "3.5 MB",
+        uploadDate: "2024-09-16",
+        preview: "/ct-chest-scan-axial-view.jpg",
+        path: "/DICOM files/PAT40121/1.2.840.114350.2.662.2.798268.2.39470997.1/MG/71300000/PAT40121-1.2.840.114350.2.662.2.798268.2.39470997.1-MG-71300000-101.dcm"
+      },
+      {
+        id: 6,
+        name: "PAT40121-MG-71300000-107.dcm",
+        type: "DICOM",
+        size: "3.7 MB",
+        uploadDate: "2024-09-16",
+        preview: "/ct-chest-scan-axial-view.jpg",
+        path: "/DICOM files/PAT40121/1.2.840.114350.2.662.2.798268.2.39470997.1/MG/71300000/PAT40121-1.2.840.114350.2.662.2.798268.2.39470997.1-MG-71300000-107.dcm"
+      },
+      {
+        id: 7,
+        name: "PAT40121-MG-71300000-84.dcm",
+        type: "DICOM",
+        size: "3.2 MB",
+        uploadDate: "2024-09-16",
+        preview: "/ct-chest-scan-axial-view.jpg",
+        path: "/DICOM files/PAT40121/1.2.840.114350.2.662.2.798268.2.39470997.1/MG/71300000/PAT40121-1.2.840.114350.2.662.2.798268.2.39470997.1-MG-71300000-84.dcm"
+      },
+      {
+        id: 8,
+        name: "PAT40121-MG-71300000-90.dcm",
+        type: "DICOM",
+        size: "3.4 MB",
+        uploadDate: "2024-09-16",
+        preview: "/ct-chest-scan-axial-view.jpg",
+        path: "/DICOM files/PAT40121/1.2.840.114350.2.662.2.798268.2.39470997.1/MG/71300000/PAT40121-1.2.840.114350.2.662.2.798268.2.39470997.1-MG-71300000-90.dcm"
+      }
     ],
     clinicalNotes: {
       summary:
@@ -261,7 +301,7 @@ export function PatientStagingWorkspace({ patientId }: PatientStagingWorkspacePr
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <Scan className="h-5 w-5" />
-                Scan Viewer
+                DICOM Viewer
               </CardTitle>
               <Button variant="outline" size="sm" onClick={() => setExpandedViewer(true)} className="gap-2">
                 <Maximize className="h-4 w-4" />
@@ -269,8 +309,20 @@ export function PatientStagingWorkspace({ patientId }: PatientStagingWorkspacePr
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="h-full">
-            <DicomViewer selectedFile={selectedFile?.type === "DICOM" ? selectedFile : null} compact={true} />
+          <CardContent className="h-[500px] p-0">
+            {selectedFile?.type === "DICOM" ? (
+              <SmartDicomViewer 
+                selectedFile={selectedFile?.path}
+                dicomFilesPath="/DICOM files/PAT40121"
+              />
+            ) : (
+              <div className="flex items-center justify-center h-full bg-muted text-muted-foreground">
+                <div className="text-center">
+                  <Scan className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Select a DICOM file from Evidence to view</p>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -278,8 +330,9 @@ export function PatientStagingWorkspace({ patientId }: PatientStagingWorkspacePr
       {/* Enhanced DICOM Viewer Dialog */}
       <Dialog open={expandedViewer} onOpenChange={setExpandedViewer}>
         <DialogContent className="max-w-[100vw] w-[100vw] max-h-[100vh] h-[100vh] p-0 m-0 rounded-none border-0">
-          <EnhancedDicomViewer 
-            selectedFile={selectedFile?.type === "DICOM" ? selectedFile : null} 
+          <SmartDicomViewer 
+            selectedFile={selectedFile?.type === "DICOM" ? selectedFile?.path : undefined}
+            dicomFilesPath="/DICOM files/PAT40121"
             onClose={() => setExpandedViewer(false)}
           />
         </DialogContent>
@@ -292,7 +345,10 @@ export function PatientStagingWorkspace({ patientId }: PatientStagingWorkspacePr
           </DialogHeader>
           <div className="flex items-center justify-center p-8">
             {filePreviewDialog?.type === "DICOM" ? (
-              <DicomViewer selectedFile={filePreviewDialog} compact={false} />
+              <SmartDicomViewer 
+                selectedFile={filePreviewDialog?.path}
+                dicomFilesPath="/DICOM files/PAT40121"
+              />
             ) : (
               <div className="text-center">
                 <img

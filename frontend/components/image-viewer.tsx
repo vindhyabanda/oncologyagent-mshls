@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ZoomIn, ZoomOut, RotateCw, Download, Maximize } from "lucide-react"
+import { CornerstoneDicomViewer } from "@/components/cornerstone-dicom-viewer"
 
 interface ImageViewerProps {
   selectedFile: {
@@ -12,19 +13,15 @@ interface ImageViewerProps {
     name: string
     type: string
     size: string
+    path?: string
   }
 }
 
 export function ImageViewer({ selectedFile }: ImageViewerProps) {
-  const [zoom, setZoom] = useState(100)
-  const [rotation, setRotation] = useState(0)
+  const [showFullMetadata, setShowFullMetadata] = useState(false)
 
-  const handleZoomIn = () => setZoom((prev) => Math.min(prev + 25, 400))
-  const handleZoomOut = () => setZoom((prev) => Math.max(prev - 25, 25))
-  const handleRotate = () => setRotation((prev) => (prev + 90) % 360)
-
-  // Mock image - in real app this would be the actual medical image
-  const isRadiologyFile = selectedFile.type === "radiology"
+  // Check if this is a radiology/DICOM file
+  const isRadiologyFile = selectedFile?.type === "radiology" || selectedFile?.type === "DICOM"
 
   return (
     <div className="space-y-6">
@@ -33,65 +30,28 @@ export function ImageViewer({ selectedFile }: ImageViewerProps) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2">Medical Image Viewer</CardTitle>
+              <CardTitle className="flex items-center gap-2">DICOM Image Viewer</CardTitle>
               <CardDescription>
-                {selectedFile.name} - {selectedFile.size}
+                {selectedFile?.name} - {selectedFile?.size}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant={isRadiologyFile ? "default" : "secondary"}>{selectedFile.type}</Badge>
+              <Badge variant={isRadiologyFile ? "default" : "secondary"}>{selectedFile?.type}</Badge>
             </div>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="outline" size="sm" onClick={handleZoomOut} className="gap-2 bg-transparent">
-              <ZoomOut className="h-4 w-4" />
-              Zoom Out
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleZoomIn} className="gap-2 bg-transparent">
-              <ZoomIn className="h-4 w-4" />
-              Zoom In
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleRotate} className="gap-2 bg-transparent">
-              <RotateCw className="h-4 w-4" />
-              Rotate
-            </Button>
-            <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-              <Maximize className="h-4 w-4" />
-              Fullscreen
-            </Button>
-            <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-              <Download className="h-4 w-4" />
-              Download
-            </Button>
-            <div className="ml-auto text-sm text-muted-foreground">Zoom: {zoom}%</div>
-          </div>
-        </CardContent>
       </Card>
 
       {/* Image Display Area */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="bg-black rounded-lg overflow-hidden min-h-[500px] flex items-center justify-center">
-            {isRadiologyFile ? (
-              <div
-                className="transition-transform duration-200 ease-in-out"
-                style={{
-                  transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
-                  transformOrigin: "center",
-                }}
-              >
-                {/* Mock medical image placeholder */}
-                <div className="w-96 h-96 bg-gradient-to-br from-gray-800 to-gray-600 rounded-lg flex items-center justify-center">
-                  <div className="text-center text-white">
-                    <div className="text-6xl mb-4">🫁</div>
-                    <div className="text-lg font-medium">CT Chest Scan</div>
-                    <div className="text-sm opacity-75">Axial View - Slice 45/120</div>
-                  </div>
-                </div>
-              </div>
-            ) : (
+      <Card className="min-h-[500px]">
+        <CardContent className="p-0 h-[500px]">
+          {isRadiologyFile ? (
+            <CornerstoneDicomViewer
+              selectedFile={selectedFile?.path}
+              dicomFilesPath="/DICOM files/PAT40121"
+            />
+          ) : (
+            <div className="bg-black rounded-lg overflow-hidden min-h-[500px] flex items-center justify-center">
               <div className="text-center text-white">
                 <div className="text-6xl mb-4">📄</div>
                 <div className="text-lg font-medium">Pathology Report</div>
@@ -100,16 +60,19 @@ export function ImageViewer({ selectedFile }: ImageViewerProps) {
                   Open Document
                 </Button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {/* Image Metadata */}
       {isRadiologyFile && (
         <Card>
-          <CardHeader>
-            <CardTitle>Image Metadata</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-base">Image Metadata</CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => setShowFullMetadata(!showFullMetadata)}>
+              {showFullMetadata ? "Show Less" : "Show All Metadata"}
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
@@ -129,22 +92,43 @@ export function ImageViewer({ selectedFile }: ImageViewerProps) {
                 <div className="font-medium text-muted-foreground">Matrix Size</div>
                 <div>512 x 512</div>
               </div>
-              <div>
-                <div className="font-medium text-muted-foreground">Pixel Spacing</div>
-                <div>0.68 x 0.68 mm</div>
-              </div>
-              <div>
-                <div className="font-medium text-muted-foreground">Window Center</div>
-                <div>40 HU</div>
-              </div>
-              <div>
-                <div className="font-medium text-muted-foreground">Window Width</div>
-                <div>400 HU</div>
-              </div>
-              <div>
-                <div className="font-medium text-muted-foreground">Contrast</div>
-                <div>Yes</div>
-              </div>
+              
+              {showFullMetadata && (
+                <>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Pixel Spacing</div>
+                    <div>0.68 x 0.68 mm</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Window Center</div>
+                    <div>40 HU</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Window Width</div>
+                    <div>400 HU</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Contrast</div>
+                    <div>Yes</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Patient Position</div>
+                    <div>HFS</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Acquisition Date</div>
+                    <div>2024-01-15</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">Image Type</div>
+                    <div>ORIGINAL\\PRIMARY\\AXIAL</div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-muted-foreground">KVP</div>
+                    <div>120</div>
+                  </div>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>

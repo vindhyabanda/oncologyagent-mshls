@@ -1,6 +1,8 @@
 import { PatientList } from "@/components/patient-list"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Activity, Users, FileText, Eye } from "lucide-react"
+import { Activity, Users, FileText, Eye, Settings } from "lucide-react"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
 export default function MedicalStagingApp() {
   return (
@@ -17,6 +19,12 @@ export default function MedicalStagingApp() {
               </div>
             </div>
             <div className="flex items-center gap-4">
+              <Link href="/diagnostic">
+                <Button variant="outline" size="sm" className="gap-1">
+                  <Settings className="h-4 w-4" />
+                  <span>Diagnostics</span>
+                </Button>
+              </Link>
               <div className="text-right">
                 <p className="text-sm font-medium">Dr. Sarah Johnson</p>
                 <p className="text-xs text-muted-foreground">Oncology Department</p>

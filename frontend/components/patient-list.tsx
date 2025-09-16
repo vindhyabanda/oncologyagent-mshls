@@ -11,6 +11,15 @@ import Link from "next/link"
 
 const patients = [
   {
+    id: "PAT40121",
+    name: "Patient PAT40121",
+    age: 65,
+    stage: "T1N0M0",
+    lastUpdate: "2024-09-16",
+    status: "pending",
+    filesCount: 4,
+  },
+  {
     id: "P001",
     name: "John Smith",
     age: 67,
