@@ -1,0 +1,51 @@
+# Generic Python requirements for ML, web, and medical imaging
+# Install with: pip install -r requirements.txt
+
+# Web frameworks & ASGI/WSGI
+fastapi
+uvicorn[standard]
+flask
+gunicorn
+httpx
+requests
+
+# Core scientific & ML
+numpy
+scipy
+pandas
+scikit-learn
+scikit-image
+matplotlib
+seaborn
+pillow
+opencv-python
+
+# Deep learning & NLP
+torch
+torchvision
+transformers
+datasets
+tokenizers
+
+# Medical imaging / DICOM
+pydicom
+SimpleITK
+nibabel
+monai
+
+# Utilities
+tqdm
+python-multipart
+python-dotenv
+pyyaml
+
+# Database & task queue
+sqlalchemy
+psycopg2-binary
+alembic
+celery
+redis
+
+# Linters / formatting (optional)
+black
+flake8
