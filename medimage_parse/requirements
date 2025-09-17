@@ -1,0 +1,8 @@
+torch
+pillow
+scikit-learn
+scikit-image
+nibabel
+azure-ai-ml
+matplotlib
+dicom2nifti
