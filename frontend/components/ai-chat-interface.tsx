@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Bot, User, Loader2 } from 'lucide-react';
+import { ChatAPIError, resetChatHistory, sendChatMessage } from '@/lib/chat-api';
+import { AlertCircle, Bot, Loader2, RotateCcw, Send, User } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface Message {
   id: string;
@@ -30,6 +31,8 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
   ]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -53,28 +56,82 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
     setMessages(prev => [...prev, userMessage]);
     setInputMessage('');
     setIsLoading(true);
+    setError(null);
 
     try {
-      // Simulate AI response for now - in production, this would call your AI service
-      const aiResponse = await simulateAIResponse(userMessage.content, patientId, patientData);
+      // Add patient context to the message if available
+      let contextualMessage = userMessage.content;
+      if (patientId) {
+        contextualMessage = `Patient ID: ${patientId}\n${userMessage.content}`;
+      }
+
+      const response = await sendChatMessage({
+        message: contextualMessage,
+        session_id: sessionId || undefined
+      });
       
+      // Store session ID for future messages
+      if (!sessionId) {
+        setSessionId(response.session_id);
+      }
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: aiResponse,
-        timestamp: new Date()
+        content: response.response,
+        timestamp: new Date(response.timestamp)
       };
 
       setMessages(prev => [...prev, assistantMessage]);
     } catch (error) {
       console.error('Error getting AI response:', error);
+      
+      let errorText = 'I apologize, but I encountered an error processing your request. Please try again.';
+      
+      if (error instanceof ChatAPIError) {
+        if (error.status === 0) {
+          errorText = 'Unable to connect to the AI service. Please check your connection and try again.';
+        } else {
+          errorText = `AI service error (${error.status}). Please try again in a moment.`;
+        }
+      }
+
+      setError(errorText);
+      
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'I apologize, but I encountered an error processing your request. Please try again.',
+        content: errorText,
         timestamp: new Date()
       };
       setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!sessionId || isLoading) return;
+    
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      await resetChatHistory(sessionId);
+      
+      // Reset the UI state
+      setMessages([
+        {
+          id: '1',
+          role: 'assistant',
+          content: `Hello! I'm your AI assistant for oncology consultation. I can help you analyze patient data, discuss staging criteria, and provide insights on treatment options. How can I assist you today?`,
+          timestamp: new Date()
+        }
+      ]);
+      setSessionId(null);
+    } catch (error) {
+      console.error('Error resetting chat:', error);
+      setError('Failed to reset chat history. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -94,15 +151,35 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
   return (
     <Card className="h-96 flex flex-col">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Bot className="h-5 w-5 text-primary" />
-          AI Oncology Assistant
-          {patientId && (
-            <span className="text-sm font-normal text-muted-foreground">
-              - Patient {patientId}
-            </span>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Bot className="h-5 w-5 text-primary" />
+            AI Oncology Assistant
+            {patientId && (
+              <span className="text-sm font-normal text-muted-foreground">
+                - Patient {patientId}
+              </span>
+            )}
+          </CardTitle>
+          {sessionId && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleReset}
+              disabled={isLoading}
+              className="h-8 px-2"
+              title="Reset conversation"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
           )}
-        </CardTitle>
+        </div>
+        {error && (
+          <div className="flex items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4" />
+            {error}
+          </div>
+        )}
       </CardHeader>
       
       <CardContent className="flex-1 flex flex-col p-0">
@@ -183,51 +260,4 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
       </CardContent>
     </Card>
   );
-}
-
-// Simulate AI response - replace with actual AI service integration
-async function simulateAIResponse(userMessage: string, patientId?: string, patientData?: any): Promise<string> {
-  // Simulate network delay
-  await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
-
-  const message = userMessage.toLowerCase();
-  
-  // Context-aware responses based on patient data
-  if (patientId === 'PAT40121') {
-    if (message.includes('staging') || message.includes('stage')) {
-      return `Based on the mammography images for patient ${patientId}, I can help analyze the TNM staging criteria. The bilateral mammography shows areas that require careful evaluation for potential malignancy. Would you like me to walk through the specific imaging findings and their staging implications?`;
-    }
-    
-    if (message.includes('treatment') || message.includes('therapy')) {
-      return `For patient ${patientId}, treatment options should be considered based on the final staging results. The mammography findings suggest we should discuss surgical options, radiation therapy considerations, and potential systemic therapy. What specific aspect of treatment planning would you like to focus on?`;
-    }
-    
-    if (message.includes('prognosis') || message.includes('outcome')) {
-      return `The prognosis for patient ${patientId} will depend on several factors including final staging, histological type, hormone receptor status, and overall health. Based on the current imaging, we should discuss both short-term and long-term prognostic factors. What specific prognostic elements are you most concerned about?`;
-    }
-  }
-
-  // General oncology responses
-  if (message.includes('staging')) {
-    return `TNM staging is crucial for treatment planning. T describes the primary tumor size and extent, N indicates lymph node involvement, and M represents distant metastases. Each component helps determine the overall stage and appropriate treatment approach. What specific staging question can I help clarify?`;
-  }
-  
-  if (message.includes('treatment') || message.includes('therapy')) {
-    return `Treatment approaches depend on cancer type, stage, patient condition, and molecular characteristics. Standard options include surgery, radiation, chemotherapy, targeted therapy, and immunotherapy. What type of cancer and treatment modality are you considering?`;
-  }
-  
-  if (message.includes('diagnosis') || message.includes('diagnostic')) {
-    return `Accurate diagnosis requires correlation of clinical presentation, imaging findings, and histopathological results. I can help interpret findings and suggest additional diagnostic workup if needed. What specific diagnostic challenge are you facing?`;
-  }
-
-  // Default responses
-  const responses = [
-    `That's an excellent question about oncology care. Based on current guidelines and best practices, I can provide insights on diagnostic approaches, staging criteria, and treatment options. Could you provide more specific details about what you'd like to discuss?`,
-    
-    `I'm here to assist with your oncology consultation. Whether you need help with staging criteria, treatment protocols, or prognostic factors, I can provide evidence-based guidance. What specific aspect of patient care would you like to explore?`,
-    
-    `As your AI oncology assistant, I can help analyze patient data, review staging systems, discuss treatment algorithms, and provide current therapeutic recommendations. What particular clinical scenario would you like assistance with?`
-  ];
-  
-  return responses[Math.floor(Math.random() * responses.length)];
 }
