@@ -6,10 +6,11 @@ from typing import Optional, Tuple
 import asyncio
 
 from dotenv import load_dotenv
+from prompts.prompts_vars import SYSTEM_INSTRUCTIONS
 
 # Local imports (adjust if you package-ify `text/`)
 from input_structure import PatientNotesCollection
-from data_structure import CancerClinicalAndPathologicalStage, CancerTNMStage, StageItem, Evidence
+from data_structure import CancerClinicalAndPathologicalStage
 # add logging 
 import logging
 
@@ -29,7 +30,7 @@ def minimal_stage_schema():
     raw = CancerClinicalAndPathologicalStage.model_json_schema()
     # Optional pruning:
     for k in list(raw.keys()):
-        if k not in ("type", "properties", "required", "$defs"):
+        if k not in ("type", "description", "properties", "required", "$defs"):
             raw.pop(k, None)
     return raw
 
@@ -49,26 +50,7 @@ def build_azure_client() -> AsyncAzureOpenAI:
         timeout=60,  # base HTTP timeout (per request low-level)
     )
 
-SYSTEM_INSTRUCTIONS = """You are an oncology clinical information extraction assistant.
-Task: Extract the best current TNM cancer stage from the provided patient notes for both clinical and pathological staging.
-Return ONLY valid JSON (no prose) matching the supplied JSON Schema.
-Rules:
-- Use the most definitive, most recent evidence for each of T, N, M.
-- If not stated or uncertain, set value to "" and evidences to [].
-- Use only provided information; do not infer beyond the notes.
-- When possible, map evidence to the integer line numbers shown in brackets and include the relevant text snippet.
-- If multiple lines support the same conclusion, include them all.
-- If a date is available for the note, include it in ISO format (YYYY-MM-DD); otherwise, set date to null.
-- If the same note has multiple dates, use the most recent date.
-- If the evidence is fragmented across multiple lines, include all relevant line numbers and text
-- Prefer recent notes over older ones, which include more context.
-- In case of conflicting evidence, prefer the clinically later (more advanced) stage
-- If there is conflictting information between dates and content favor the content.
-- Prefer numeric line references over copying text unless span is fragmented.
-- Do not include irrelevant findings (e.g., staging plans, future intent).
-- If contradictory staging appears, choose the clinically later definitive statement; note all supporting evidence lines.
-Output must be strict JSON.
-"""
+
 
 def build_user_message(notes_prompt: str, schema: dict) -> str:
     return (
@@ -96,7 +78,7 @@ async def call_model_for_stage(
         kwargs = dict(
             model=deployment,
             messages=messages,
-            reasoning_effort= "low",
+            reasoning_effort= "medium",
             max_completion_tokens=10000,
         )
         if use_schema:
@@ -149,8 +131,9 @@ async def extract_stage_from_notes(
     client: AsyncAzureOpenAI,
     deployment: str,
     timeout: int = 600,
-) -> CancerTNMStage:
+) -> CancerClinicalAndPathologicalStage:
 
+    #notes_prompt = notes_collection.notes[-1].to_input_prompt()
     notes_prompt = notes_collection.notes[-1].to_input_prompt()
     schema = minimal_stage_schema()
     user_msg = build_user_message(notes_prompt, schema)
@@ -167,7 +150,6 @@ async def extract_stage_from_notes(
     stage, err = try_parse_stage(raw)
     if stage:
         return stage
-
     repair_prompt = f"""The previous output was invalid JSON or failed validation.
 Error: {err}
 Return ONLY corrected JSON now. Original instructions still apply.
