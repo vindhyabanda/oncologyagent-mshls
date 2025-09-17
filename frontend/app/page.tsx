@@ -1,15 +1,13 @@
 import { PatientList } from "@/components/patient-list"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Activity, Users, FileText, Eye, Settings } from "lucide-react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
+import { Activity, Users, FileText, Eye } from "lucide-react"
 
 export default function MedicalStagingApp() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-2 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Activity className="h-8 w-8 text-primary" />
@@ -19,12 +17,6 @@ export default function MedicalStagingApp() {
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <Link href="/diagnostic">
-                <Button variant="outline" size="sm" className="gap-1">
-                  <Settings className="h-4 w-4" />
-                  <span>Diagnostics</span>
-                </Button>
-              </Link>
               <div className="text-right">
                 <p className="text-sm font-medium">Dr. Sarah Johnson</p>
                 <p className="text-xs text-muted-foreground">Oncology Department</p>
@@ -35,7 +27,7 @@ export default function MedicalStagingApp() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-2 py-6 max-w-none">
         {/* Dashboard Overview */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <Card>

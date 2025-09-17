@@ -14,7 +14,7 @@ export default function StagingPage({ params }: StagingPageProps) {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-2 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Link href="/">
@@ -40,7 +40,7 @@ export default function StagingPage({ params }: StagingPageProps) {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-2 py-6 max-w-none">
         <PatientStagingWorkspaceSimple patientId={params.patientId} />
       </main>
     </div>

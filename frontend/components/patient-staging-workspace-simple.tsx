@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Upload, FileText, Brain, Scan, Download, Maximize, X } from "lucide-react"
 import { LocalDicomViewer } from "@/components/local-dicom-viewer"
+import { AIChatInterface } from "@/components/ai-chat-interface"
 import { dicomFileService, DicomFile } from "@/lib/dicom-file-service"
 
 interface PatientStagingWorkspaceProps {
@@ -266,6 +267,16 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
           </CardContent>
         </Card>
       </div>
+
+      {/* AI Chat Interface */}
+      <Card>
+        <CardContent className="p-4">
+          <AIChatInterface 
+            patientId={patientId}
+            patientData={patient}
+          />
+        </CardContent>
+      </Card>
     </div>
   )
 }
