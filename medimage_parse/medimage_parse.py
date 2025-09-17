@@ -1,5 +1,6 @@
 from azure.ai.ml import MLClient
-from azure.identity import DefaultAzureCredential
+from azure.identity import ChainedTokenCredential, AzureCliCredential, VisualStudioCodeCredential, DefaultAzureCredential
+from azure.keyvault.secrets import SecretClient
 
 import base64
 import json
@@ -141,9 +142,8 @@ def call_biomed_parse(base64_image,
                       url = "https://hack-mip3d.westus2.inference.ml.azure.com/score",
                       api_key = None,   
                       ):
+    
     # Call the BioMed Parse API to parse the medical image
-
-
     if not api_key:
         raise ValueError("API key is required to call the BioMed Parse API. Look in the Azure portal.")
 
@@ -156,7 +156,7 @@ def call_biomed_parse(base64_image,
             "data": [
                 [
                     base64_image,
-                    "lung tumor"
+                    prompt
                 ]
             ]
         }
@@ -197,6 +197,18 @@ def get_nonzero_slices(segmentation_masks, dimension=0):
 
 
 def main():
+    # get api key from key vault
+    # Prefer CLI, then VS Code, then the default chain as fallback
+    credential = ChainedTokenCredential(
+        AzureCliCredential(),
+        VisualStudioCodeCredential(),
+        DefaultAzureCredential(exclude_environment_credential=True, exclude_managed_identity_credential=True)
+    )
+    vault_url= "https://hack-2025-oncoagent-kv.vault.azure.net/"
+    client = SecretClient(vault_url=vault_url, credential=credential)
+    api_key = client.get_secret("MedImageKey").value
+
+
     # Convert DICOM to NIfTI
     dicom_dir = "path/to/dicom_directory"
     output_dir = "path/to/output_directory"
@@ -207,8 +219,9 @@ def main():
     view_nifti_file(nifti_file_path)
 
     # Call BioMed Parse API
+    url = "https://hack-mip3d.westus2.inference.ml.azure.com/score"
     base64_image = nifti_to_bytes(nifti_file_path)
-    req = call_biomed_parse(base64_image, prompt="lung tumor", api_key="your_api_key")
+    req = call_biomed_parse(base64_image, prompt="lung tumor",url=url, api_key=api_key)
     segmentation_masks_base64 = get_segmentation_masks(req)
     segmentation_masks = decode_base64_to_nifti(segmentation_masks_base64) # 3D numpy array
     

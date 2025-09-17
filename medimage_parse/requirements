@@ -4,5 +4,7 @@ scikit-learn
 scikit-image
 nibabel
 azure-ai-ml
+azure-keyvault
 matplotlib
 dicom2nifti
+
