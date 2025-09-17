@@ -151,7 +151,7 @@ async def extract_stage_from_notes(
     timeout: int = 600,
 ) -> CancerTNMStage:
 
-    notes_prompt = notes_collection.to_input_prompt()
+    notes_prompt = notes_collection.notes[-1].to_input_prompt()
     schema = minimal_stage_schema()
     user_msg = build_user_message(notes_prompt, schema)
     logger.info("Sending initial request to model...")
