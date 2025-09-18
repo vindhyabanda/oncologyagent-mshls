@@ -13,7 +13,7 @@ class Evidence(BaseModel):
     note_id: str = Field(description="Note Identifier from which evidence was extracted")
     date: Optional[str] = Field(default=None, description="Date associated with the evidence, if available.")
     evidence: Optional[List[Tuple[int, str]]] = Field(default=None, 
-            description="Of the form [[line_number, text_snippet], ...] where line_number is the line number in the note and text_snippet is the relevant text from that line. If only one piece of evidence, it can be a single string or a list with one element.")
+            description="Of the form [[line_number, text_snippet], ...] where line_number is the line number in the note and text_snippet is the relevant text from that line. If only one piece of evidence, it can be a single string or a list with one element. Note the lines will be extracted from the line number and compared to your evidence to make sure they match character to character.")
     @classmethod
     def create(cls, note_id: str, evidence: Optional[Union[List[Union[int, str]], str]] = None, date: Optional[str] = None) -> 'Evidence':
         """Factory method to create an Evidence instance."""
