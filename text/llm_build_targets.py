@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from prompts.prompts_vars import SYSTEM_INSTRUCTIONS
 
 # Local imports (adjust if you package-ify `text/`)
-from input_structure import PatientNotesCollection
+from input_structure import MultiplePatientNotesCollections, PatientNotesCollection
 from data_structure import CancerClinicalAndPathologicalStage
 # add logging 
 import logging
@@ -134,22 +134,18 @@ async def extract_stage_from_notes(
 ) -> CancerClinicalAndPathologicalStage:
 
     #notes_prompt = notes_collection.notes[-1].to_input_prompt()
-    notes_prompt = notes_collection.notes[-1].to_input_prompt()
+    notes_prompt = notes_collection.to_input_prompt()
+    evidences = notes_collection.to_evidence_dict()
     schema = minimal_stage_schema()
     user_msg = build_user_message(notes_prompt, schema)
-    logger.info("Sending initial request to model...")
     num_words = len(user_msg.split())
+    logger.info(f"Processing patient ID: {notes_collection.patient_id}")
     logger.info(f"User message length: {num_words} words")
     logger.info(f"User message length: {len(user_msg)} characters and {len(notes_collection.notes)} notes")
-    logger.info(f"System instructions length: {len(SYSTEM_INSTRUCTIONS)} characters")
-
-    logger.info(f"Using deployment: {deployment}")
-    logger.info(f"Timeout per request: {timeout} seconds")
     raw, resp = await call_model_for_stage(client, user_msg, schema, deployment, timeout=timeout)
-    logger.info(f"[debug] Raw model output:\n{raw}\n")
     stage, err = try_parse_stage(raw)
     if stage:
-        return stage
+        return stage, evidences
     repair_prompt = f"""The previous output was invalid JSON or failed validation.
 Error: {err}
 Return ONLY corrected JSON now. Original instructions still apply.
@@ -160,7 +156,7 @@ ORIGINAL OUTPUT:
     stage2, err2 = try_parse_stage(raw2)
     if not stage2:
         raise RuntimeError(f"Model failed twice. Last error: {err2}\nLast raw output:\n{raw2}")
-    return stage2
+    return stage2, evidences
 
 
 def load_env(dotenv_path: Optional[str], required: Optional[list[str]] = None) -> None:
@@ -180,7 +176,8 @@ def load_env(dotenv_path: Optional[str], required: Optional[list[str]] = None) -
 
 async def main_async():
     parser = argparse.ArgumentParser(description="Extract TNM staging from patient notes via Azure OpenAI (openai package).")
-    parser.add_argument("file_path", help="Path to patient notes JSONL")
+    parser.add_argument("file_path", help="Path to patients notes JSONL file")
+    parser.add_argument("file_output", help="Path to output JSONL file")
     parser.add_argument("--dotenv", default=".env", help="Optional path to .env file")
     parser.add_argument("--deployment", default="", help="Azure OpenAI chat deployment name")
     parser.add_argument("--timeout", type=int, default=600, help="Per request timeout seconds")
@@ -192,12 +189,15 @@ async def main_async():
     if not deployment:
         raise RuntimeError("Specify --deployment or set AZURE_OPENAI_CHAT_DEPLOYMENT_NAME env var.")
 
-    notes_collection = PatientNotesCollection.read_from_jsonl(args.file_path)
+    patient_notes_collection = MultiplePatientNotesCollections.read_from_jsonl(args.file_path)
     client = build_azure_client()
 
-    stage = await extract_stage_from_notes(notes_collection, client, deployment, timeout=args.timeout)
-    print("Extracted Stage (validated):")
-    print(stage.model_dump_json(indent=2))
+    with open(args.file_output, "w", encoding="utf-8") as fout: 
+        for notes_colleciton in patient_notes_collection.collections: 
+            logger.info(f"Processing patient ID: {notes_colleciton.patient_id} with {len(notes_colleciton.notes)} notes")
+            stage, evidences = await extract_stage_from_notes(notes_colleciton, client, deployment, timeout=args.timeout) 
+            import pdb; pdb.set_trace()
+            print(stage.model_dump_json(indent=2))
 
 def main():
     asyncio.run(main_async())
