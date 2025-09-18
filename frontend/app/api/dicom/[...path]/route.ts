@@ -14,7 +14,7 @@ export async function GET(
     console.log('DICOM API: Reconstructed file path:', filePath)
     
     // Get the absolute path to the DICOM files directory
-    const dicomDir = path.join(process.cwd(), 'DICOM files')
+    const dicomDir = path.join(process.cwd(), '..', 'dicom')
     const fullPath = path.join(dicomDir, filePath)
     console.log('DICOM API: Full path:', fullPath)
     console.log('DICOM API: DICOM directory:', dicomDir)

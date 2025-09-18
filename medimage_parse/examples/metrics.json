@@ -1,12 +1,12 @@
 {
-  "segmentation_nifti": "/home/sidkiblawi/repos/hack2025_oncoagent/medimage_parse/examples/segmentation_output.nii.gz",
-  "volume_cm3": 33.5099983215332,
-  "largest_slice_index": 68,
+  "segmentation_nifti": "C:\\Users\\vindhyabanda\\Documents\\hack2025_oncoagent\\medimage_parse\\examples\\segmentation_output.nii.gz",
+  "volume_cm3": 32.349998474121094,
+  "largest_slice_index": 67,
   "largest_inplane_dimensions_cm": [
     0.63,
     20.4
   ],
-  "overlay_png": "/home/sidkiblawi/repos/hack2025_oncoagent/medimage_parse/examples/overlay_not_squashed.png",
+  "overlay_png": "C:\\Users\\vindhyabanda\\Documents\\hack2025_oncoagent\\medimage_parse\\examples\\overlay_not_squashed.png",
   "voxel_spacing_mm": {
     "dx": 3.0,
     "dy": 0.7820000052452087,

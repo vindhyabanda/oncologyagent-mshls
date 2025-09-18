@@ -53,6 +53,25 @@ const clinicalData = {
       ],
     },
   },
+  PAT41377: {
+    name: "Michael Thompson",
+    age: 62,
+    stage: "T3N0M0",
+    clinicalNotes: {
+      summary: "62-year-old male with non-small cell lung cancer. Locally advanced primary tumor with no nodal involvement.",
+      tnmStaging: {
+        t: "T3 - Tumor >5cm but ≤7cm, or tumor with separate nodules in different ipsilateral lobe",
+        n: "N0 - No regional lymph node metastasis",
+        m: "M0 - No distant metastasis",
+      },
+      keyFindings: [
+        { text: "Primary tumor measures 6.8cm in left lower lobe", evidenceId: 1 },
+        { text: "No mediastinal or hilar lymphadenopathy", evidenceId: 2 },
+        { text: "No pleural effusion identified", evidenceId: 3 },
+        { text: "CT chest shows locally advanced disease", evidenceId: 4 },
+      ],
+    },
+  },
 }
 
 export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorkspaceProps) {
