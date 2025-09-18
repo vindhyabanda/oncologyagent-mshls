@@ -51,7 +51,6 @@ def build_azure_client() -> AsyncAzureOpenAI:
     )
 
 
-
 def build_user_message(notes_prompt: str, schema: dict) -> str:
     return (
         "JSON_SCHEMA:\n"
@@ -78,8 +77,8 @@ async def call_model_for_stage(
         kwargs = dict(
             model=deployment,
             messages=messages,
-            reasoning_effort= "medium",
-            max_completion_tokens=10000,
+            reasoning_effort= "low",
+            max_completion_tokens=50000,
         )
         if use_schema:
             kwargs["response_format"] = {
@@ -130,28 +129,33 @@ async def extract_stage_from_notes(
     notes_collection: PatientNotesCollection,
     client: AsyncAzureOpenAI,
     deployment: str,
+    max_words: int, 
     timeout: int = 600,
 ) -> CancerClinicalAndPathologicalStage:
 
     #notes_prompt = notes_collection.notes[-1].to_input_prompt()
-    notes_prompt = notes_collection.to_input_prompt()
+    notes_prompt = notes_collection.to_input_prompt(max_words)
     evidences = notes_collection.to_evidence_dict()
     schema = minimal_stage_schema()
     user_msg = build_user_message(notes_prompt, schema)
     num_words = len(user_msg.split())
-    logger.info(f"Processing patient ID: {notes_collection.patient_id}")
-    logger.info(f"User message length: {num_words} words")
-    logger.info(f"User message length: {len(user_msg)} characters and {len(notes_collection.notes)} notes")
+    logger.info(f"Processing patient ID: {notes_collection.patient_id} . User message length: {num_words} words")
     raw, resp = await call_model_for_stage(client, user_msg, schema, deployment, timeout=timeout)
+    logger.info(f"Used completion tokens: {resp.usage.completion_tokens}, Reasoning tokens: {resp.usage.completion_tokens_details.reasoning_tokens} prompt tokens: {resp.usage.prompt_tokens}, total tokens: {resp.usage.total_tokens}")
+    logger.info(f"Finish reason: {resp.choices[0].finish_reason}")
     stage, err = try_parse_stage(raw)
     if stage:
         return stage, evidences
+    logger.warning(f"Initial parse failed: {err}. Attempting repair.")
+    logger.info(f"Used completion tokens: {resp.usage.completion_tokens}, Reasoning tokens: {resp.usage.completion_tokens_details.reasoning_tokens} prompt tokens: {resp.usage.prompt_tokens}, total tokens: {resp.usage.total_tokens}")
+    logger.info(f"Finish reason: {resp.choices[0].finish_reason}")
     repair_prompt = f"""The previous output was invalid JSON or failed validation.
 Error: {err}
 Return ONLY corrected JSON now. Original instructions still apply.
 ORIGINAL OUTPUT:
 {raw}
 """
+    logger.info(f"Used completion tokens: {resp.usage.completion_tokens}, prompt tokens: {resp.usage.prompt_tokens}, total tokens: {resp.usage.total_tokens}")
     raw2, resp = await call_model_for_stage(client, repair_prompt, schema, deployment, timeout=timeout)
     stage2, err2 = try_parse_stage(raw2)
     if not stage2:
@@ -181,6 +185,8 @@ async def main_async():
     parser.add_argument("--dotenv", default=".env", help="Optional path to .env file")
     parser.add_argument("--deployment", default="", help="Azure OpenAI chat deployment name")
     parser.add_argument("--timeout", type=int, default=600, help="Per request timeout seconds")
+    parser.add_argument("--max_words", type=int, default=10000, help="Maximum number of words from notes to include in prompt")
+    parser.add_argument("-n", default=1, type=int, help="Maximum Number of patients to process ")
     args = parser.parse_args()
 
     # NEW: central env load + validation
@@ -191,13 +197,18 @@ async def main_async():
 
     patient_notes_collection = MultiplePatientNotesCollections.read_from_jsonl(args.file_path)
     client = build_azure_client()
-
     with open(args.file_output, "w", encoding="utf-8") as fout: 
+        i=0
         for notes_colleciton in patient_notes_collection.collections: 
             logger.info(f"Processing patient ID: {notes_colleciton.patient_id} with {len(notes_colleciton.notes)} notes")
-            stage, evidences = await extract_stage_from_notes(notes_colleciton, client, deployment, timeout=args.timeout) 
-            import pdb; pdb.set_trace()
-            print(stage.model_dump_json(indent=2))
+            stage, evidences = await extract_stage_from_notes(notes_colleciton, client, deployment, args.max_words, timeout=args.timeout) 
+            output_dict = { 'output': stage.model_dump(), 'evidences': evidences, 'patient_id': notes_colleciton.patient_id }
+            i += 1
+            if i >= args.n:
+                logger.info(f"Processed maximum of {args.n} patients. Stopping.")
+                break
+            outptu_str = json.dumps(output_dict, ensure_ascii=False)
+            fout.write(outptu_str + "\n")
 
 def main():
     asyncio.run(main_async())

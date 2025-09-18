@@ -82,7 +82,7 @@ class PatientNote(BaseModel):
 
     def to_enumerated_lines(self) -> list[tuple[str, str]]:
         lines = self.content.splitlines()
-        temp: list[tuple[str, str]] = []
+        temp: list[tuple[int, str]] = []
         i = 0
         for line in lines:
             if "       " in line:
@@ -92,18 +92,18 @@ class PatientNote(BaseModel):
                             for sub_segment in split_line_in_periods(segment):
                                 if sub_segment.strip():
                                     i += 1
-                                    temp.append((f"[{i}]", sub_segment.strip()))
+                                    temp.append((i, sub_segment.strip()))
                         else:
                             i += 1
-                            temp.append((f"[{i}]", segment.strip()))
+                            temp.append((i, segment.strip()))
             elif has_sentence_ending_period(line):
                 for segment in split_line_in_periods(line):
                     if segment.strip():
                         i += 1
-                        temp.append((f"[{i}]", segment.strip()))
+                        temp.append((i, segment.strip()))
             else:
                 i += 1 
-                temp.append((f"[{i}]", line.strip()))
+                temp.append((i, line.strip()))
                 continue
         return temp
 
@@ -114,7 +114,7 @@ class PatientNote(BaseModel):
         prompt += f"NOTE CONTENT: \n"
         enumerated_lines = self.to_enumerated_lines()
         for idx, line in enumerated_lines:
-            prompt += f"{idx} {line}\n"
+            prompt += f"[{idx}] {line}\n"
         return prompt.strip()
 
 
@@ -156,10 +156,15 @@ class PatientNotesCollection(BaseModel):
             }
         return evidence  # Added missing return
 
-    def to_input_prompt(self) -> str:
+    def to_input_prompt(self, max_words=10000) -> str:
         # This function can be used to convert the notes into a prompt format for LLM input
         prompt = ""
+        notes_word_count = 0
         for note in self.notes:
+            note_word_count = len(note.content.split())
+            if notes_word_count + note_word_count > max_words:
+                break
+            notes_word_count += note_word_count
             prompt += note.to_input_prompt() + "\n\n"
         return prompt.strip()
     # let's define an interator to iterate over notes and generate prompt input for each note

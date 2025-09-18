@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, List, Optional, Union, cast
+from typing import Any, Dict, List, Optional, Union, cast, Tuple
 from pydantic import BaseModel, Field, field_validator, model_validator
 from prompts.prompts_vars import HISTOLOGY_DESC, CM, CN, C34N, TN, TN34, PT, PN, PM
 
@@ -12,7 +12,8 @@ class Evidence(BaseModel):
     """Evidence extracted from clinical notes."""
     note_id: str = Field(description="Note Identifier from which evidence was extracted")
     date: Optional[str] = Field(default=None, description="Date associated with the evidence, if available.")
-    evidence: Optional[List[Union[int, str]]] = Field(default=None, description="Extracted evidence text or list of integers representing positions in the note text, and their corresponding text snippets.")
+    evidence: Optional[List[Tuple[int, str]]] = Field(default=None, 
+            description="Of the form [[line_number, text_snippet], ...] where line_number is the line number in the note and text_snippet is the relevant text from that line. If only one piece of evidence, it can be a single string or a list with one element.")
     @classmethod
     def create(cls, note_id: str, evidence: Optional[Union[List[Union[int, str]], str]] = None, date: Optional[str] = None) -> 'Evidence':
         """Factory method to create an Evidence instance."""
