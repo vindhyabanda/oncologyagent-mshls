@@ -77,8 +77,8 @@ async def call_model_for_stage(
         kwargs = dict(
             model=deployment,
             messages=messages,
-            reasoning_effort= "low",
-            max_completion_tokens=50000,
+            reasoning_effort= "medium",
+            max_completion_tokens=90000,
         )
         if use_schema:
             kwargs["response_format"] = {
