@@ -102,6 +102,9 @@ htmlcov/
 # Patient data (should not be committed)
 data/patient_images/
 data/dicom/
+dicom/
+nifti_output/
+*.dcm
 
 # Large model files
 *.h5

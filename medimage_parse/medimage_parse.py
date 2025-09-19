@@ -16,6 +16,15 @@ from pydash import result
 from scipy import ndimage as ndi
 from matplotlib import cm
 
+# Get API key from Key Vault - moved to top level
+credential = ChainedTokenCredential(
+    AzureCliCredential(),
+    VisualStudioCodeCredential(),
+    DefaultAzureCredential(exclude_environment_credential=True, exclude_managed_identity_credential=True)
+)
+vault_url = "https://hack-2025-oncoagent-kv.vault.azure.net/"
+client = SecretClient(vault_url=vault_url, credential=credential)
+api_key = client.get_secret("MedImageKey").value
 
 def load_nifti_file(nifti_file_path):
     # Load the NIfTI file
@@ -23,7 +32,6 @@ def load_nifti_file(nifti_file_path):
     data = img.get_fdata()  # float array
     print("Shape:", data.shape)
     return data
-
 
 def view_nifti_file(nifti_file_path):
     # Load the NIfTI file
@@ -61,7 +69,6 @@ def view_nifti_file(nifti_file_path):
 
     plt.tight_layout()
     plt.show()
-
 
 def convert_dicom_to_nifti(dicom_dir, output_dir, compression=True, reorient=True):
     # Convert DICOM directory to NIfTI file using dcm2niix
@@ -428,22 +435,52 @@ def compute_volume_cm3(seg: np.ndarray, dx: float, dy: float, dz: float, label=N
     return vol_mm3 / 1000.0
 
 def main():
-    # get api key from key vault
-    # Prefer CLI, then VS Code, then the default chain as fallback
-    credential = ChainedTokenCredential(
-        AzureCliCredential(),
-        VisualStudioCodeCredential(),
-        DefaultAzureCredential(exclude_environment_credential=True, exclude_managed_identity_credential=True)
-    )
-    vault_url= "https://hack-2025-oncoagent-kv.vault.azure.net/"
-    client = SecretClient(vault_url=vault_url, credential=credential)
-    api_key = client.get_secret("MedImageKey").value
+    # credential = ChainedTokenCredential(
+    #     AzureCliCredential(),
+    #     VisualStudioCodeCredential(),
+    #     DefaultAzureCredential(exclude_environment_credential=True, exclude_managed_identity_credential=True)
+    # )
+    # vault_url= "https://hack-2025-oncoagent-kv.vault.azure.net/"
+    # client = SecretClient(vault_url=vault_url, credential=credential)
+    # api_key = client.get_secret("MedImageKey").value
 
+    # Convert DICOM to NIfTI - Process each series separately
+    base_dicom_dir = "C:\\Users\\vindhyabanda\\Documents\\hack2025_oncoagent\\dicom\\pat40121\\CT"
+    base_output_dir = "C:\\Users\\vindhyabanda\\Documents\\hack2025_oncoagent\\dicom_output\\pat40121"
 
-    # Convert DICOM to NIfTI
-    # dicom_dir = "path/to/dicom_directory"
-    # output_dir = "path/to/output_directory"
-    # convert_dicom_to_nifti(dicom_dir, output_dir)
+    if not os.path.exists(base_dicom_dir):
+        print(f"ERROR: DICOM directory does not exist: {base_dicom_dir}")
+    else:
+        series_dirs = os.listdir(base_dicom_dir)
+        print(f"Found {len(series_dirs)} series directories: {series_dirs}")
+        
+        for series in series_dirs:
+            series_dicom_dir = os.path.join(base_dicom_dir, series)
+            series_output_dir = os.path.join(base_output_dir, f"series_{series}")
+            
+            if os.path.isdir(series_dicom_dir):
+                # Check if there are any DICOM files in this directory
+                dicom_files = [f for f in os.listdir(series_dicom_dir) 
+                            if f.lower().endswith(('.dcm', '.dicom'))]
+                
+                if len(dicom_files) == 0:
+                    print(f"Skipping series {series}: No DICOM files found")
+                    continue
+                
+                if len(dicom_files) < 3:
+                    print(f"Skipping series {series}: Only {len(dicom_files)} DICOM files (need at least 3)")
+                    continue
+                    
+                print(f"Processing series {series} with {len(dicom_files)} DICOM files...")
+                
+                # Create output directory if it doesn't exist
+                os.makedirs(series_output_dir, exist_ok=True)
+                
+                try:
+                    convert_dicom_to_nifti(series_dicom_dir, series_output_dir)
+                    print(f"Successfully converted series {series}")
+                except Exception as e:
+                    print(f"Error converting series {series}: {e}")
 
     # Load and view a NIfTI file (this one was previously converted using the code above)
     nifti_file_path = "./examples/8_body_3000_ce.nii.gz"

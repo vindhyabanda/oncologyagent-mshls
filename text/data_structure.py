@@ -1,6 +1,7 @@
 import logging
-from typing import Any, Dict, List, Optional, Union, cast
+from typing import Any, Dict, List, Optional, Union, cast, Tuple
 from pydantic import BaseModel, Field, field_validator, model_validator
+from prompts.prompts_vars import HISTOLOGY_DESC, CM, CN, C34N, TN, TN34, PT, PN, PM
 
 
 logger = logging.getLogger(__name__)
@@ -10,8 +11,9 @@ logger = logging.getLogger(__name__)
 class Evidence(BaseModel):
     """Evidence extracted from clinical notes."""
     note_id: str = Field(description="Note Identifier from which evidence was extracted")
-    evidence: Optional[List[Union[int, str]]] = Field(default=None, description="Extracted evidence text or list of integers representing positions in the note text, and their corresponding text snippets.")
     date: Optional[str] = Field(default=None, description="Date associated with the evidence, if available.")
+    evidence: Optional[List[Tuple[int, str]]] = Field(default=None, 
+            description="Of the form [[line_number, text_snippet], ...] where line_number is the line number in the note and text_snippet is the relevant text from that line. If only one piece of evidence, it can be a single string or a list with one element. Note the lines will be extracted from the line number and compared to your evidence to make sure they match character to character.")
     @classmethod
     def create(cls, note_id: str, evidence: Optional[Union[List[Union[int, str]], str]] = None, date: Optional[str] = None) -> 'Evidence':
         """Factory method to create an Evidence instance."""
@@ -21,20 +23,37 @@ class Evidence(BaseModel):
 
 class StageItem(BaseModel):
     """A single item in the TNM staging system."""
-    value: Optional[Union[str, int]] = Field(default="", description="The value of the stage item, e.g., 'T2', 'N1', 'M0'.")
     evidences: List[Optional[Evidence]] = Field(default_factory=list, description="List of Evidence items each containing note_id, evidence, and date.")
+    reasoning: Optional[str] = Field(default=None, description="Optional reasoning text explaining the staging decision from evidences following the AJCC (American Joint Committee on Cancer) guidelines 7th version if possible.")
+    value: Optional[Union[str, int]] = Field(default="", description="The value of the stage item, e.g., 'T2', 'N1', 'M0'.")
     @classmethod
     def create(cls, value: Optional[Union[str, int]] = None, evidences: List[Optional[Evidence]] = []) -> 'StageItem':
         """Factory method to create a StageItem instance."""
         return cls(value=value, evidences=evidences)
 
-class CancerTNMStage(BaseModel):
+class PathologyTNMStage(BaseModel):
     """Represents the TNM staging system for cancer."""
-    t: Optional[StageItem] = Field(default=None, description="Tumor size and extent.")
-    n: Optional[StageItem] = Field(default=None, description="Lymph node involvement.")
-    m: Optional[StageItem] = Field(default=None, description="Presence of metastasis.")
+    t: Optional[StageItem] = Field(default=None, description=PT)
+    n: Optional[StageItem] = Field(default=None, description=PN)
+    m: Optional[StageItem] = Field(default=None, description=PM)
     @classmethod
-    def create(cls, t: Optional[StageItem] = None, n: Optional[StageItem] = None, m: Optional[StageItem] = None) -> 'CancerTNMStage':
+    def create(cls, t: Optional[StageItem] = None, n: Optional[StageItem] = None, m: Optional[StageItem] = None) -> 'PathologyTNMStage':
+        """Factory method to create a CancerTNMStage instance."""
+        if t is None:
+            t = StageItem(value="", evidences=[])
+        if n is None:
+            n = StageItem(value="", evidences=[])
+        if m is None:
+            m = StageItem(value="", evidences=[])
+        return cls(t=t, n=n, m=m)
+
+class ClinicalTNMStage(BaseModel):
+    """Represents the TNM staging system for cancer."""
+    t: Optional[StageItem] = Field(default=None, description=TN34)
+    n: Optional[StageItem] = Field(default=None, description=C34N)
+    m: Optional[StageItem] = Field(default=None, description=CM)
+    @classmethod
+    def create(cls, t: Optional[StageItem] = None, n: Optional[StageItem] = None, m: Optional[StageItem] = None) -> 'ClinicalTNMStage':
         """Factory method to create a CancerTNMStage instance."""
         if t is None:
             t = StageItem(value="", evidences=[])
@@ -45,15 +64,16 @@ class CancerTNMStage(BaseModel):
         return cls(t=t, n=n, m=m)
 
 class CancerClinicalAndPathologicalStage(BaseModel):
-    clinical: Optional[CancerTNMStage] = Field(default=None, description="Clinical TNM stage.")
-    pathological: Optional[CancerTNMStage] = Field(default=None, description="Pathological TNM stage.")
+    histology: Optional[StageItem] = Field(default=None, description=HISTOLOGY_DESC)
+    clinical: Optional[ClinicalTNMStage] = Field(default=None, description="Clinical TNM stage of cancer staging.")
+    pathological: Optional[PathologyTNMStage] = Field(default=None, description="Pathological TNM stage of cancer staging.")
     @classmethod
-    def create(cls, clinical: Optional[CancerTNMStage] = None, pathological: Optional[CancerTNMStage] = None) -> 'CancerClinicalAndPathologicalStage':
+    def create(cls, clinical: Optional[ClinicalTNMStage] = None, pathological: Optional[PathologyTNMStage] = None) -> 'CancerClinicalAndPathologicalStage':
         """Factory method to create a CancerClinicalAndPathologicalStage instance."""
         if clinical is None:
-            clinical = CancerTNMStage.create()
+            clinical = ClinicalTNMStage.create()
         if pathological is None:
-            pathological = CancerTNMStage.create()
+            pathological = PathologyTNMStage.create()
         return cls(clinical=clinical, pathological=pathological)
 
 def minimal_stage_schema():

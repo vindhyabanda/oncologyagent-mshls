@@ -20,6 +20,15 @@ const patients = [
     filesCount: 4,
   },
   {
+    id: "PAT41377",
+    name: "Michael Thompson",
+    age: 62,
+    stage: "T3N0M0",
+    lastUpdate: "2024-09-18",
+    status: "pending",
+    filesCount: 6,
+  },
+  {
     id: "P001",
     name: "John Smith",
     age: 67,

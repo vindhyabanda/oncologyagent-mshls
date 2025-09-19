@@ -3,16 +3,24 @@ import json
 import argparse
 from pathlib import Path
 from typing import Optional, Tuple
+from time import sleep
 import asyncio
+import logging
+import time
+from openai import APITimeoutError, RateLimitError, APIError , BadRequestError
 
 from dotenv import load_dotenv
+from prompts.prompts_vars import SYSTEM_INSTRUCTIONS
 
 # Local imports (adjust if you package-ify `text/`)
-from input_structure import PatientNotesCollection
-from data_structure import CancerClinicalAndPathologicalStage, CancerTNMStage, StageItem, Evidence
-# add logging 
-import logging
+from input_structure import MultiplePatientNotesCollections, PatientNotesCollection
+from data_structure import CancerClinicalAndPathologicalStage
 
+# Retry configuration (env overridable)
+MAX_RETRIES = int(os.getenv("AOAI_MAX_RETRIES", "4"))
+RETRY_BACKOFF_BASE = float(os.getenv("AOAI_RETRY_BACKOFF_BASE", "2"))
+
+# add logging 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -29,12 +37,12 @@ def minimal_stage_schema():
     raw = CancerClinicalAndPathologicalStage.model_json_schema()
     # Optional pruning:
     for k in list(raw.keys()):
-        if k not in ("type", "properties", "required", "$defs"):
+        if k not in ("type", "description", "properties", "required", "$defs"):
             raw.pop(k, None)
     return raw
 
 # REMOVE build_kernel; REPLACE with build_azure_client
-def build_azure_client() -> AsyncAzureOpenAI:
+def build_azure_client(http_timeout: int = 120) -> AsyncAzureOpenAI:  # modified signature
     if AsyncAzureOpenAI is None:
         raise RuntimeError("openai package not installed (pip install openai>=1.0.0).")
     api_key = os.getenv("AZURE_OPENAI_API_KEY")
@@ -46,29 +54,9 @@ def build_azure_client() -> AsyncAzureOpenAI:
         api_key=api_key,
         azure_endpoint=endpoint,
         api_version=api_version,
-        timeout=60,  # base HTTP timeout (per request low-level)
+        timeout=http_timeout,  # was hardcoded 60
     )
 
-SYSTEM_INSTRUCTIONS = """You are an oncology clinical information extraction assistant.
-Task: Extract the best current TNM cancer stage from the provided patient notes for both clinical and pathological staging.
-Return ONLY valid JSON (no prose) matching the supplied JSON Schema.
-Rules:
-- Use the most definitive, most recent evidence for each of T, N, M.
-- If not stated or uncertain, set value to "" and evidences to [].
-- Use only provided information; do not infer beyond the notes.
-- When possible, map evidence to the integer line numbers shown in brackets and include the relevant text snippet.
-- If multiple lines support the same conclusion, include them all.
-- If a date is available for the note, include it in ISO format (YYYY-MM-DD); otherwise, set date to null.
-- If the same note has multiple dates, use the most recent date.
-- If the evidence is fragmented across multiple lines, include all relevant line numbers and text
-- Prefer recent notes over older ones, which include more context.
-- In case of conflicting evidence, prefer the clinically later (more advanced) stage
-- If there is conflictting information between dates and content favor the content.
-- Prefer numeric line references over copying text unless span is fragmented.
-- Do not include irrelevant findings (e.g., staging plans, future intent).
-- If contradictory staging appears, choose the clinically later definitive statement; note all supporting evidence lines.
-Output must be strict JSON.
-"""
 
 def build_user_message(notes_prompt: str, schema: dict) -> str:
     return (
@@ -86,7 +74,8 @@ async def call_model_for_stage(
     schema: dict,
     deployment: str,
     timeout: int = 120,
-) -> str:
+    retries: int = MAX_RETRIES,
+) -> tuple[str, object]:
     messages = [
         {"role": "system", "content": SYSTEM_INSTRUCTIONS},
         {"role": "user", "content": user_message},
@@ -96,29 +85,53 @@ async def call_model_for_stage(
         kwargs = dict(
             model=deployment,
             messages=messages,
-            reasoning_effort= "low",
-            max_completion_tokens=10000,
+            reasoning_effort="low",
+            max_completion_tokens=50000,
         )
         if use_schema:
             kwargs["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {
-                    "name": "cancer_tnm_stage",
-                    "schema": schema
-                }
+                "json_schema": {"name": "cancer_tnm_stage", "schema": schema},
             }
         return await client.chat.completions.create(**kwargs)
 
-    # Try with schema; fallback if unsupported
-    try:
-        resp = await asyncio.wait_for(_invoke(True), timeout=timeout)
-    except Exception:
-        resp = await asyncio.wait_for(_invoke(False), timeout=timeout)
-
-    if not resp or not resp.choices:
-        raise RuntimeError("Empty response from Azure OpenAI.")
-    content = resp.choices[0].message.content
-    return content or "", resp
+    last_err = None
+    for attempt in range(1, retries + 1):
+        use_schema = True
+        schema_attempted = True
+        start = time.time()
+        try:
+            try:
+                resp = await asyncio.wait_for(_invoke(use_schema), timeout=timeout)
+            except Exception as e:
+                # Fallback without schema once per attempt if schema failed
+                schema_attempted = False
+                resp = await asyncio.wait_for(_invoke(False), timeout=timeout)
+            if not resp or not resp.choices:
+                raise RuntimeError("Empty response from Azure OpenAI.")
+            content = resp.choices[0].message.content or ""
+            elapsed = time.time() - start
+            logger.info(f"Model call succeeded attempt={attempt} elapsed={elapsed:.2f}s schema_used={schema_attempted}")
+            return content, resp
+        except (APITimeoutError, asyncio.TimeoutError, RateLimitError) as e:
+            last_err = e
+            logger.warning(f"Retryable error (attempt {attempt}/{retries}): {type(e).__name__}: {e}")
+        except APIError as e:
+            last_err = e
+            # Retry only if status suggests transient (5xx)
+            status = getattr(e, "status_code", None)
+            if status and 500 <= status < 600:
+                logger.warning(f"Transient APIError (attempt {attempt}/{retries}): {e}")
+            else:
+                raise
+        except Exception as e:
+            # Non-retryable
+            raise
+        # Backoff if more attempts
+        if attempt < retries:
+            backoff = RETRY_BACKOFF_BASE ** (attempt - 1)
+            await asyncio.sleep(backoff)
+    raise RuntimeError(f"All retries exhausted. Last error: {last_err}")
 
 def try_parse_stage(raw_json: str) -> Tuple[Optional[CancerClinicalAndPathologicalStage], Optional[str]]:
     raw = raw_json.strip()
@@ -148,37 +161,56 @@ async def extract_stage_from_notes(
     notes_collection: PatientNotesCollection,
     client: AsyncAzureOpenAI,
     deployment: str,
+    max_words: int,
     timeout: int = 600,
-) -> CancerTNMStage:
+) -> CancerClinicalAndPathologicalStage:
 
-    notes_prompt = notes_collection.notes[-1].to_input_prompt()
+    #notes_prompt = notes_collection.notes[-1].to_input_prompt()
+    notes_prompt = notes_collection.to_input_prompt(max_words)
+    evidences = notes_collection.to_evidence_dict()
     schema = minimal_stage_schema()
     user_msg = build_user_message(notes_prompt, schema)
-    logger.info("Sending initial request to model...")
     num_words = len(user_msg.split())
-    logger.info(f"User message length: {num_words} words")
-    logger.info(f"User message length: {len(user_msg)} characters and {len(notes_collection.notes)} notes")
-    logger.info(f"System instructions length: {len(SYSTEM_INSTRUCTIONS)} characters")
-
-    logger.info(f"Using deployment: {deployment}")
-    logger.info(f"Timeout per request: {timeout} seconds")
-    raw, resp = await call_model_for_stage(client, user_msg, schema, deployment, timeout=timeout)
-    logger.info(f"[debug] Raw model output:\n{raw}\n")
+    logger.info(f"Processing patient ID: {notes_collection.patient_id} . User message length: {num_words} words")
+    try: 
+        raw, resp = await call_model_for_stage(client, user_msg, schema, deployment, timeout=timeout)
+    except BadRequestError as e:
+        logger.error("BadRequest error JSON:", e.response.json())
+        return None, evidences
+    # Safer token logging
+    usage = getattr(resp, "usage", None)
+    if usage:
+        details = getattr(usage, "completion_tokens_details", None)
+        reasoning_tokens = getattr(details, "reasoning_tokens", None) if details else None
+        logger.info(
+            f"Tokens prompt={getattr(usage,'prompt_tokens',None)} completion={getattr(usage,'completion_tokens',None)} "
+            f"reasoning={reasoning_tokens} total={getattr(usage,'total_tokens',None)}"
+        )
+    logger.info(f"Finish reason: {resp.choices[0].finish_reason}")
     stage, err = try_parse_stage(raw)
     if stage:
-        return stage
-
+        return stage, evidences
+    logger.warning(f"Initial parse failed: {err}. Attempting repair.")
+    logger.info(f"Used completion tokens: {resp.usage.completion_tokens}, Reasoning tokens: {resp.usage.completion_tokens_details.reasoning_tokens} prompt tokens: {resp.usage.prompt_tokens}, total tokens: {resp.usage.total_tokens}")
+    logger.info(f"Finish reason: {resp.choices[0].finish_reason}")
     repair_prompt = f"""The previous output was invalid JSON or failed validation.
 Error: {err}
 Return ONLY corrected JSON now. Original instructions still apply.
 ORIGINAL OUTPUT:
 {raw}
 """
-    raw2, resp = await call_model_for_stage(client, repair_prompt, schema, deployment, timeout=timeout)
+    logger.info(f"Used completion tokens: {resp.usage.completion_tokens}, prompt tokens: {resp.usage.prompt_tokens}, total tokens: {resp.usage.total_tokens}")
+    try:
+        raw2, resp = await call_model_for_stage(client, repair_prompt, schema, deployment, timeout=timeout)
+    except BadRequestError as e:
+        logger.error("BadRequest error JSON:", e.response.json())
+        return None, evidences
     stage2, err2 = try_parse_stage(raw2)
     if not stage2:
-        raise RuntimeError(f"Model failed twice. Last error: {err2}\nLast raw output:\n{raw2}")
-    return stage2
+        logger.error(f"Repair attempt failed: {err2}. Returning empty stage.")
+        logger.error(f"Repair output was:\n{raw2}")
+        return None, evidences
+    return stage2, evidences
 
 
 def load_env(dotenv_path: Optional[str], required: Optional[list[str]] = None) -> None:
@@ -198,10 +230,14 @@ def load_env(dotenv_path: Optional[str], required: Optional[list[str]] = None) -
 
 async def main_async():
     parser = argparse.ArgumentParser(description="Extract TNM staging from patient notes via Azure OpenAI (openai package).")
-    parser.add_argument("file_path", help="Path to patient notes JSONL")
+    parser.add_argument("file_path", help="Path to patients notes JSONL file")
+    parser.add_argument("file_output", help="Path to output JSONL file")
     parser.add_argument("--dotenv", default=".env", help="Optional path to .env file")
     parser.add_argument("--deployment", default="", help="Azure OpenAI chat deployment name")
     parser.add_argument("--timeout", type=int, default=600, help="Per request timeout seconds")
+    parser.add_argument("--max_words", type=int, default=10000, help="Maximum number of words from notes to include in prompt")
+    parser.add_argument("--http-timeout", type=int, default=120, help="HTTP client timeout seconds (low-level request timeout)")
+    parser.add_argument("-n", default=1, type=int, help="Maximum Number of patients to process ")
     args = parser.parse_args()
 
     # NEW: central env load + validation
@@ -210,12 +246,23 @@ async def main_async():
     if not deployment:
         raise RuntimeError("Specify --deployment or set AZURE_OPENAI_CHAT_DEPLOYMENT_NAME env var.")
 
-    notes_collection = PatientNotesCollection.read_from_jsonl(args.file_path)
-    client = build_azure_client()
-
-    stage = await extract_stage_from_notes(notes_collection, client, deployment, timeout=args.timeout)
-    print("Extracted Stage (validated):")
-    print(stage.model_dump_json(indent=2))
+    patient_notes_collection = MultiplePatientNotesCollections.read_from_jsonl(args.file_path)
+    client = build_azure_client(http_timeout=args.http_timeout)
+    with open(args.file_output, "w", encoding="utf-8") as fout:
+        for idx, notes_colleciton in enumerate(patient_notes_collection.collections):
+            if idx >= args.n:  # enforce limit before processing
+                logger.info(f"Processed maximum of {args.n} patients. Stopping.")
+                break
+            logger.info(f"Processing patient ID: {notes_colleciton.patient_id} with {len(notes_colleciton.notes)} notes")
+            stage, evidences = await extract_stage_from_notes(notes_colleciton, client, deployment, args.max_words, timeout=args.timeout)
+            if not stage:
+                continue # skip if extraction failed
+            output_dict = {'output': stage.model_dump(), 'evidences': evidences, 'patient_id': notes_colleciton.patient_id}
+            output_str = json.dumps(output_dict, ensure_ascii=False)  # fixed variable name
+            fout.write(output_str + "\n")
+            logger.info(f"Wrote output for patient ID: {notes_colleciton.patient_id} to {args.file_output}")
+            # Non-blocking delay (short; prevents hammering API). Cap at 5s.
+            await asyncio.sleep(min(5, args.timeout / 10))
 
 def main():
     asyncio.run(main_async())
