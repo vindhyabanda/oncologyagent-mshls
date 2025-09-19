@@ -103,7 +103,7 @@ htmlcov/
 data/patient_images/
 data/dicom/
 dicom/
-nifti file output/
+nifti_output/
 *.dcm
 
 # Large model files

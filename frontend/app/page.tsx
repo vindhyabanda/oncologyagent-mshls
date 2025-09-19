@@ -1,30 +1,12 @@
 import { PatientList } from "@/components/patient-list"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Activity, Users, FileText, Eye } from "lucide-react"
+import Header from "@/components/unified-header"
 
 export default function MedicalStagingApp() {
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-2 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Activity className="h-8 w-8 text-primary" />
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">NSCLC Staging Platform</h1>
-                <p className="text-sm text-muted-foreground">Non-Small Cell Lung Cancer Analysis System</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">Dr. Sarah Johnson</p>
-                <p className="text-xs text-muted-foreground">Oncology Department</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header subtitle="Non-Small Cell Lung Cancer Analysis System" title="NSCLC Staging Platform" />
 
       {/* Main Content */}
       <main className="container mx-auto px-2 py-6 max-w-none">

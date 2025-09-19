@@ -1,7 +1,8 @@
+"use client"
 import { PatientStagingWorkspaceSimple } from "@/components/patient-staging-workspace-simple"
-import { Button } from "@/components/ui/button"
-import { Activity, ArrowLeft } from "lucide-react"
-import Link from "next/link"
+import Header from "@/components/unified-header"
+import React from 'react'
+import { useRouter } from 'next/navigation'
 
 interface StagingPageProps {
   params: {
@@ -9,35 +10,27 @@ interface StagingPageProps {
   }
 }
 
+function useAuthToken() {
+  const [ready, setReady] = React.useState(false)
+  const [token, setToken] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    try { setToken(window.localStorage.getItem('auth_token')) } catch {}
+    setReady(true)
+  }, [])
+  return { token, ready }
+}
+
 export default function StagingPage({ params }: StagingPageProps) {
+  const { token, ready } = useAuthToken()
+  const router = useRouter()
+  React.useEffect(() => {
+    if (ready && !token) router.replace('/login')
+  }, [ready, token, router])
+  if (!ready) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>
+  if (!token) return null
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-2 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Link href="/">
-                <Button variant="ghost" size="sm" className="gap-2">
-                  <ArrowLeft className="h-4 w-4" />
-                  Back to Patients
-                </Button>
-              </Link>
-              <Activity className="h-8 w-8 text-primary" />
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">Staging Workspace</h1>
-                <p className="text-sm text-muted-foreground">Patient {params.patientId} - NSCLC Analysis</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">Dr. Sarah Johnson</p>
-                <p className="text-xs text-muted-foreground">Oncology Department</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header title="Staging Workspace" patientId={params.patientId} showBack subtitle="NSCLC Analysis" />
 
       {/* Main Content */}
       <main className="container mx-auto px-2 py-6 max-w-none">

@@ -26,14 +26,12 @@ vault_url = "https://hack-2025-oncoagent-kv.vault.azure.net/"
 client = SecretClient(vault_url=vault_url, credential=credential)
 api_key = client.get_secret("MedImageKey").value
 
-
 def load_nifti_file(nifti_file_path):
     # Load the NIfTI file
     img = nib.load(nifti_file_path)
     data = img.get_fdata()  # float array
     print("Shape:", data.shape)
     return data
-
 
 def view_nifti_file(nifti_file_path):
     # Load the NIfTI file
@@ -71,7 +69,6 @@ def view_nifti_file(nifti_file_path):
 
     plt.tight_layout()
     plt.show()
-
 
 def convert_dicom_to_nifti(dicom_dir, output_dir, compression=True, reorient=True):
     # Convert DICOM directory to NIfTI file using dcm2niix

@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Upload, FileText, Brain, Scan, Download, Maximize, X } from "lucide-react"
-import { LocalDicomViewer } from "@/components/local-dicom-viewer"
+import EnhancedMedicalViewer from "@/components/enhanced-medical-viewer"
 import { AIChatInterface } from "@/components/ai-chat-interface"
 import { dicomFileService, DicomFile } from "@/lib/dicom-file-service"
+import { niftiFileService, NiftiFile, NiftiSeries } from "@/lib/nifti-file-service"
 
 interface PatientStagingWorkspaceProps {
   patientId: string
@@ -75,45 +76,58 @@ const clinicalData = {
 }
 
 export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorkspaceProps) {
-  const [selectedFile, setSelectedFile] = useState<DicomFile | null>(null)
-  const [dicomFiles, setDicomFiles] = useState<DicomFile[]>([])
+  const [selectedFile, setSelectedFile] = useState<NiftiSeries | null>(null)
+  const [niftiSeries, setNiftiSeries] = useState<NiftiSeries[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   
   const patient = clinicalData[patientId as keyof typeof clinicalData] || clinicalData.P001
 
-  // Load DICOM files for the patient
+  // Load NIfTI series for the patient
   useEffect(() => {
-    const loadDicomFiles = async () => {
+    const loadNiftiSeries = async () => {
       try {
         setLoading(true)
         setError(null)
         
-        console.log(`Loading DICOM files for patient: ${patientId}`)
-        const files = await dicomFileService.getFilesByPatient(patientId)
-        console.log(`Found ${files.length} DICOM files:`, files)
+        console.log(`Loading NIfTI series for patient: ${patientId}`)
+        const series = await niftiFileService.getSeriesByPatient(patientId)
+        console.log(`Found ${series.length} NIfTI series:`, series)
         
-        setDicomFiles(files)
+        setNiftiSeries(series)
         
-        // Auto-select first file if available
-        if (files.length > 0 && !selectedFile) {
-          setSelectedFile(files[0])
-          console.log(`Auto-selected first file: ${files[0].name}`)
+        // Auto-select first series if available
+        if (series.length > 0 && !selectedFile) {
+          setSelectedFile(series[0])
+          console.log(`Auto-selected first series: ${series[0].name}`)
         }
       } catch (err: any) {
-        console.error('Error loading DICOM files:', err)
-        setError(`Failed to load DICOM files: ${err.message}`)
+        console.error('Error loading NIfTI series:', err)
+        setError(`Failed to load NIfTI series: ${err.message}`)
       } finally {
         setLoading(false)
       }
     }
 
-    loadDicomFiles()
-  }, [patientId, selectedFile])
+    if (patientId) {
+      loadNiftiSeries()
+    }
+  }, [patientId])
 
-  const handleFileSelect = (file: DicomFile) => {
-    console.log(`Selected file: ${file.name}`)
-    setSelectedFile(file)
+  // Deduplicate series by seriesId for UI (show one tile per series)
+  const dedupedSeries = useMemo(() => {
+    const map = new Map<string, NiftiSeries>()
+    for (const s of niftiSeries) {
+      if (!map.has(s.seriesId)) {
+        map.set(s.seriesId, s)
+      }
+    }
+    return Array.from(map.values())
+  }, [niftiSeries])
+
+  const handleSeriesSelect = (series: NiftiSeries) => {
+    console.log(`Selected series: ${series.name}`)
+    setSelectedFile(series)
   }
 
   return (
@@ -146,13 +160,16 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-sm text-muted-foreground mb-4">All uploaded files for {patient.name}</div>
+          <div className="text-sm text-muted-foreground mb-4">Available NIfTI series with AI analysis for {patient.name}</div>
+
+          {/* Debug panel removed for cleaner UI */}
+
 
           {loading && (
             <div className="flex items-center justify-center p-8">
               <div className="text-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
-                <p className="text-sm text-muted-foreground">Loading DICOM files...</p>
+                <p className="text-sm text-muted-foreground">Loading NIfTI series...</p>
               </div>
             </div>
           )}
@@ -165,39 +182,36 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
 
           {!loading && !error && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {dicomFiles.map((file) => (
+              {dedupedSeries.map((series) => (
                 <div
-                  key={file.id}
+                  key={series.id}
                   className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                    selectedFile?.id === file.id ? "border-primary bg-accent text-accent-foreground" : "hover:bg-muted/50"
+                    selectedFile?.id === series.id ? "border-primary bg-accent text-accent-foreground" : "hover:bg-muted/50"
                   }`}
-                  onClick={() => handleFileSelect(file)}
+                  onClick={() => handleSeriesSelect(series)}
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="w-16 h-16 bg-muted rounded border flex items-center justify-center">
-                      <FileText className="h-8 w-8 text-muted-foreground" />
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium truncate">{series.name}</p>
+                      {series.hasOverlay && (
+                        <Badge variant="destructive" className="text-xs">AI</Badge>
+                      )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-medium truncate">{file.name}</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {file.modality || 'DICOM'} • {file.size || 'Unknown size'}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Patient: {file.patientId}
-                      </p>
-                    </div>
+                    <p className="text-xs text-muted-foreground">{series.description}</p>
+                    <p className="text-xs text-muted-foreground">Size: {series.totalSize}</p>
+                    {series.hasOverlay && (
+                      <p className="text-xs text-green-600">✓ Overlay Available</p>
+                    )}
                   </div>
                 </div>
               ))}
               
-              {dicomFiles.length === 0 && !loading && (
+              {niftiSeries.length === 0 && !loading && (
                 <div className="col-span-full text-center p-8">
-                  <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-muted-foreground">No DICOM files found for patient {patientId}</p>
+                  <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p className="text-muted-foreground">No NIfTI series found for patient {patientId}</p>
                   <p className="text-xs text-muted-foreground mt-2">
-                    Make sure DICOM files are placed in the frontend/DICOM files directory
+                    NIfTI series should be generated and available in the nifti_output directory
                   </p>
                 </div>
               )}
@@ -206,16 +220,17 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[600px]">
+      {/* First Row: Notes (1/4) + Viewer (3/4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Clinical Notes Panel */}
-        <Card>
+        <Card className="lg:col-span-3 h-[560px] flex flex-col overflow-hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Brain className="h-5 w-5" />
               Clinical Notes
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 overflow-y-auto">
+          <CardContent className="space-y-4 overflow-y-auto pr-2">
             <div>
               <h4 className="font-medium mb-2">AI Summary</h4>
               <p className="text-sm text-muted-foreground">{patient.clinicalNotes.summary}</p>
@@ -256,40 +271,32 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
         </Card>
 
         {/* Viewer Panel */}
-        <Card>
+        <Card className="lg:col-span-9 flex flex-col h-[560px] overflow-hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Scan className="h-5 w-5" />
-              DICOM Viewer
+              <Brain className="h-5 w-5" />
+              NIfTI Viewer
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[500px] p-0">
-            {selectedFile ? (
-              <LocalDicomViewer 
-                patientId={patientId}
-                selectedFile={selectedFile.path}
-              />
-            ) : (
-              <div className="flex items-center justify-center h-full bg-muted text-muted-foreground">
-                <div className="text-center">
-                  <Scan className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>Select a DICOM file from Evidence to view</p>
-                  <p className="text-xs mt-2">
-                    {dicomFiles.length > 0 
-                      ? `${dicomFiles.length} DICOM files available` 
-                      : 'No DICOM files found'
-                    }
-                  </p>
-                </div>
-              </div>
-            )}
+          <CardContent className="flex-1 p-2 h-full overflow-hidden">
+            <EnhancedMedicalViewer 
+              patientId={patientId}
+              seriesId={selectedFile?.seriesId}
+              onError={(error) => setError(error)}
+            />
           </CardContent>
         </Card>
       </div>
 
-      {/* AI Chat Interface */}
-      <Card>
-        <CardContent className="p-4">
+      {/* Second Row: AI Oncology Agent full width */}
+      <Card className="mt-2 flex flex-col">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Brain className="h-5 w-5" />
+            AI Oncology Agent
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 max-h-[500px] overflow-y-auto">
           <AIChatInterface 
             patientId={patientId}
             patientData={patient}

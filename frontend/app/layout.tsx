@@ -24,10 +24,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className={`font-sans ${GeistMono.variable}`}>
-        {children}
+      <body className={`font-sans ${GeistMono.variable} min-h-screen flex flex-col`}>        
+        <main className="flex-1">{children}</main>
         <Analytics />
       </body>
     </html>
   )
 }
+// NavbarShell is a client component wrapper imported from components
