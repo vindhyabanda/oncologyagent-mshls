@@ -245,9 +245,14 @@ def main():
         print(f"Number of patient collections: {len(notes_collection.collections)}")
         for collection in notes_collection.collections:
             print(f"Patient ID: {collection.patient_id}, Number of notes: {len(collection.notes)}")
-        print("Sample note prompt:")
-        print(notes_collection.collections[-1].to_input_prompt())
+            for note in collection.notes[:1]:  # print only first note for brevity
+                print(f"  Note ID: {note.note_id}, Note Date: {note.note_date}")
         print("\n" + "="*40 + "\n")
+        print("Sample note prompt:")
+        print(notes_collection.collections[0].to_input_prompt())
+        print("\n" + "="*40 + "\n")
+        print(f"Number of patient collections: {len(notes_collection.collections)}")
+
     else: 
         notes_collection = PatientNotesCollection.read_from_jsonl(args.file_path)
         print(f"Patient ID: {notes_collection.patient_id}")
