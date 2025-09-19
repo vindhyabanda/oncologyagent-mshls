@@ -15,7 +15,7 @@ echo "📦 Installing dependencies..."
 echo "🐍 Installing Python dependencies..."
 cd backend
 if [ ! -d "venv" ]; then
-    python3 -m venv venv
+    python3.12 -m venv venv 2>/dev/null || python3 -m venv venv
 fi
 source venv/bin/activate
 pip install -r requirements.txt
