@@ -12,7 +12,7 @@ import Link from "next/link"
 const patients = [
   {
     id: "PAT40121",
-    name: "Patient PAT40121",
+    name: "Emily Carter",
     age: 65,
     stage: "T1N0M0",
     lastUpdate: "2024-09-16",
@@ -29,7 +29,7 @@ const patients = [
     filesCount: 6,
   },
   {
-    id: "P001",
+    id: "PAT10001",
     name: "John Smith",
     age: 67,
     stage: "T2N1M0",
@@ -38,7 +38,7 @@ const patients = [
     filesCount: 3,
   },
   {
-    id: "P002",
+    id: "PAT10002",
     name: "Maria Garcia",
     age: 54,
     stage: "T1N0M0",
@@ -47,7 +47,7 @@ const patients = [
     filesCount: 7,
   },
   {
-    id: "P003",
+    id: "PAT10003",
     name: "Robert Johnson",
     age: 72,
     stage: "T3N0M0",
@@ -56,7 +56,7 @@ const patients = [
     filesCount: 5,
   },
   {
-    id: "P004",
+    id: "PAT10004",
     name: "Lisa Chen",
     age: 45,
     stage: "Pending",

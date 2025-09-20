@@ -17,9 +17,9 @@ interface PatientStagingWorkspaceProps {
   patientId: string
 }
 
-// Mock patient data with file previews
+// Mock patient data with file previews (standardized ID format)
 const patientData = {
-  P001: {
+  PAT10001: {
     name: "John Smith",
     age: 67,
     stage: "T2N1M0",
@@ -121,7 +121,7 @@ export function PatientStagingWorkspace({ patientId }: PatientStagingWorkspacePr
   const [expandedViewer, setExpandedViewer] = useState(false)
   const [filePreviewDialog, setFilePreviewDialog] = useState<any>(null)
 
-  const patient = patientData[patientId as keyof typeof patientData] || patientData.P001
+  const patient = patientData[patientId as keyof typeof patientData] || patientData.PAT10001
 
   useEffect(() => {
     const firstDcmFile = patient.files.find((file) => file.type === "DICOM")

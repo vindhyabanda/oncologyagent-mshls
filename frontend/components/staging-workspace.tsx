@@ -10,9 +10,9 @@ import { EvidencePanel } from "@/components/evidence-panel"
 import { StagingExtraction } from "@/components/staging-extraction"
 import { ImageIcon, Brain, Microscope, Activity, FileText } from "lucide-react"
 
-// Mock patient data for staging
+// Mock patient data for staging (standardized patient ID format)
 const currentPatient = {
-  id: "P001",
+  id: "PAT10001",
   name: "John Smith",
   age: 67,
   diagnosis: "Non-Small Cell Lung Cancer",

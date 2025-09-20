@@ -4,7 +4,9 @@ import { useState, useEffect, useMemo, Suspense } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Upload, FileText, Brain, Scan, Download, Maximize, X } from "lucide-react"
+import { Upload, FileText, Brain, Scan, Download, Maximize, X, Expand } from "lucide-react"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import EnhancedMedicalViewer from "@/components/enhanced-medical-viewer"
 import { AIChatInterface } from "@/components/ai-chat-interface"
 import { dicomFileService, DicomFile } from "@/lib/dicom-file-service"
@@ -16,7 +18,7 @@ interface PatientStagingWorkspaceProps {
 
 // Mock clinical data - we'll keep this for now
 const clinicalData = {
-  P001: {
+  PAT10001: {
     name: "John Smith",
     age: 67,
     stage: "T2N1M0",
@@ -36,7 +38,7 @@ const clinicalData = {
     },
   },
   PAT40121: {
-    name: "Patient PAT40121",
+    name: "Emily Carter",
     age: 65,
     stage: "T1N0M0",
     clinicalNotes: {
@@ -80,8 +82,9 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
   const [niftiSeries, setNiftiSeries] = useState<NiftiSeries[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [showHistologyModal, setShowHistologyModal] = useState(false)
   
-  const patient = clinicalData[patientId as keyof typeof clinicalData] || clinicalData.P001
+  const patient = clinicalData[patientId as keyof typeof clinicalData] || clinicalData.PAT10001
 
   // Load NIfTI series for the patient
   useEffect(() => {
@@ -151,72 +154,132 @@ export function PatientStagingWorkspaceSimple({ patientId }: PatientStagingWorks
         </CardHeader>
       </Card>
 
-      {/* Evidence Section */}
-      <Card>
+      {/* Evidence Section (Tabbed) */}
+      <Card className="h-[520px] flex flex-col">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
             Evidence
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="text-sm text-muted-foreground mb-4">Available NIfTI series with AI analysis for {patient.name}</div>
-
-          {/* Debug panel removed for cleaner UI */}
-
-
-          {loading && (
-            <div className="flex items-center justify-center p-8">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
-                <p className="text-sm text-muted-foreground">Loading NIfTI series...</p>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-4 border border-destructive rounded-lg">
-              <p className="text-sm text-destructive">{error}</p>
-            </div>
-          )}
-
-          {!loading && !error && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {dedupedSeries.map((series) => (
-                <div
-                  key={series.id}
-                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                    selectedFile?.id === series.id ? "border-primary bg-accent text-accent-foreground" : "hover:bg-muted/50"
-                  }`}
-                  onClick={() => handleSeriesSelect(series)}
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium truncate">{series.name}</p>
-                      {series.hasOverlay && (
-                        <Badge variant="destructive" className="text-xs">AI</Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">{series.description}</p>
-                    <p className="text-xs text-muted-foreground">Size: {series.totalSize}</p>
-                    {series.hasOverlay && (
-                      <p className="text-xs text-green-600">✓ Overlay Available</p>
-                    )}
+        <CardContent className="flex-1 flex flex-col overflow-hidden">
+          <Tabs defaultValue="ct" className="w-full flex-1 flex flex-col overflow-hidden">
+            <TabsList className="mb-4 grid grid-cols-2 max-w-xs">
+              <TabsTrigger value="ct">CT Scans</TabsTrigger>
+              <TabsTrigger value="histology" disabled={patientId !== 'PAT41377'}>Histology</TabsTrigger>
+            </TabsList>
+            <TabsContent value="ct" className="mt-0 focus-visible:outline-none flex-1 overflow-hidden">
+              <div className="h-full flex flex-col overflow-hidden">
+              <div className="text-sm text-muted-foreground mb-4">Available NIfTI series with AI analysis for {patient.name}</div>
+              {loading && (
+                <div className="flex items-center justify-center p-8">
+                  <div className="text-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
+                    <p className="text-sm text-muted-foreground">Loading NIfTI series...</p>
                   </div>
                 </div>
-              ))}
-              
-              {niftiSeries.length === 0 && !loading && (
-                <div className="col-span-full text-center p-8">
-                  <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-muted-foreground">No NIfTI series found for patient {patientId}</p>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    NIfTI series should be generated and available in the nifti_output directory
-                  </p>
+              )}
+              {error && (
+                <div className="p-4 border border-destructive rounded-lg">
+                  <p className="text-sm text-destructive">{error}</p>
                 </div>
               )}
-            </div>
-          )}
+              {!loading && !error && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pr-1">
+                  {dedupedSeries.map((series) => (
+                    <div
+                      key={series.id}
+                      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                        selectedFile?.id === series.id ? "border-primary bg-accent text-accent-foreground" : "hover:bg-muted/50"
+                      }`}
+                      onClick={() => handleSeriesSelect(series)}
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">{series.name}</p>
+                          {series.hasOverlay && (
+                            <Badge variant="destructive" className="text-xs">AI</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{series.description}</p>
+                        <p className="text-xs text-muted-foreground">Size: {series.totalSize}</p>
+                        {series.hasOverlay && (
+                          <p className="text-xs text-green-600">✓ Overlay Available</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {niftiSeries.length === 0 && !loading && (
+                    <div className="col-span-full text-center p-8">
+                      <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p className="text-muted-foreground">No NIfTI series found for patient {patientId}</p>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        NIfTI series should be generated and available in the nifti_output directory
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+              </div>
+            </TabsContent>
+            <TabsContent value="histology" className="mt-0 focus-visible:outline-none flex-1 overflow-hidden">
+              <div className="h-full flex flex-col overflow-y-auto pr-1">
+              {patientId === 'PAT41377' ? (
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="relative group w-full md:w-80">
+                    <img
+                      src="/histology.png"
+                      alt="Histology slide for patient PAT41377"
+                      className="w-full h-auto rounded border object-cover cursor-pointer"
+                      loading="lazy"
+                      onClick={() => setShowHistologyModal(true)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowHistologyModal(true)}
+                      className="absolute top-2 right-2 inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-background/70 backdrop-blur border shadow hover:bg-background"
+                    >
+                      <Expand className="h-3 w-3" />
+                      Expand
+                    </button>
+                  </div>
+                  <div className="text-sm space-y-3">
+                    <p className="font-medium text-foreground">
+                      Predicted histology: <span className="text-primary font-semibold">Adenocarcinoma (NSCLC subtype)</span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">Confidence score: <span className="font-semibold text-foreground">94%</span></p>
+                    <p className="text-sm text-green-600 flex items-center gap-1">
+                      <span>Text label verification: ✅ Match with pathology report (Adenocarcinoma)</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground/70 mt-2">Image source: static asset (histology.png)</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">No histology available for this patient.</div>
+              )}
+              </div>
+            </TabsContent>
+          </Tabs>
+          <Dialog open={showHistologyModal} onOpenChange={setShowHistologyModal}>
+            <DialogContent className="max-w-5xl">
+              <DialogHeader>
+                <DialogTitle>Histology - PAT41377</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-4">
+                <img
+                  src="/histology.png"
+                  alt="Expanded histology slide for patient PAT41377"
+                  className="w-full h-auto rounded border object-contain"
+                />
+                <div className="grid gap-2 text-sm">
+                  <p className="font-medium">Predicted histology: <span className="text-primary font-semibold">Adenocarcinoma (NSCLC subtype)</span></p>
+                  <p>Confidence score: <span className="font-semibold">94%</span></p>
+                  <p className="text-green-600">Text label verification: ✅ Match with pathology report (Adenocarcinoma)</p>
+                  <p className="text-xs text-muted-foreground mt-2">This expanded view allows closer inspection of morphological features consistent with adenocarcinoma.</p>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </CardContent>
       </Card>
 
