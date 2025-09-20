@@ -154,9 +154,8 @@ async def chat(request: ChatRequest):
             chat_sessions[session_id] = chat_service.create_new_chat_history(
                 request.patient_id
             )
-        else:
-            logger.info(f"Using existing chat history for session: {session_id}")
 
+        logger.info(f"Retrieving chat history for session: {session_id}")
         chat_history = chat_sessions[session_id]
 
         # Send message and get response

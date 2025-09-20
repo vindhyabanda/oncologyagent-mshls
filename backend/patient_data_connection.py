@@ -3,21 +3,22 @@ from pathlib import Path
 import pandas as pd
 import json
 
-REPO_ROOT = Path(__file__).parent.parent
-sys.path.append(str(REPO_ROOT))
+# these paths are for within the container, where 'text' is copied into 'backend'
+CUR_DIR = Path(__file__).parent
 
 from text.data_structure import CancerClinicalAndPathologicalStage
 
-BACKEND_DATA_DIR = REPO_ROOT / "backend" / "data"
+BACKEND_DATA_DIR = CUR_DIR / "data"
 PATIENT_TABLE_FILE = BACKEND_DATA_DIR / "sample_patients.jsonl"
 PATIENT_TABLE = pd.read_json(PATIENT_TABLE_FILE, lines=True, orient="records")
 
 FAKE_PTID = "afc6e9fa36331d571d24813bcd0d690b"
 
+
 def get_patient_data(patient_id: str) -> dict:
     # fake for now, always return the sample patient
     patient_id = FAKE_PTID
-    patient_row = PATIENT_TABLE[PATIENT_TABLE["PTID"] == patient_id]
+    patient_row = PATIENT_TABLE[PATIENT_TABLE["PATIENT_ID"] == patient_id]
 
     if patient_row.empty:
         raise ValueError(f"Patient ID {patient_id} not found in patient table")
