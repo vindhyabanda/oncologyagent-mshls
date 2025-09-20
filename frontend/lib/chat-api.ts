@@ -14,6 +14,7 @@ export interface ChatMessage {
 export interface ChatRequest {
   message: string;
   session_id?: string;
+  patient_id?: string;
 }
 
 export interface ChatResponse {

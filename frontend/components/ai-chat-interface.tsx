@@ -59,15 +59,10 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
     setError(null);
 
     try {
-      // Add patient context to the message if available
-      let contextualMessage = userMessage.content;
-      if (patientId) {
-        contextualMessage = `Patient ID: ${patientId}\n${userMessage.content}`;
-      }
-
       const response = await sendChatMessage({
-        message: contextualMessage,
-        session_id: sessionId || undefined
+        message: userMessage.content,
+        session_id: sessionId || undefined,
+        patient_id: patientId || undefined
       });
       
       // Store session ID for future messages

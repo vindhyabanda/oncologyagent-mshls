@@ -65,6 +65,7 @@ class QuestionResponse(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     session_id: Optional[str] = None
+    patient_id: Optional[str] = None
 
 
 class ChatResponse(BaseModel):
@@ -118,7 +119,7 @@ async def chat(request: ChatRequest):
     global chat_service
 
     logger.info(
-        f"Chat endpoint accessed with message: {request.message}, session_id: {request.session_id}"
+        f"Chat endpoint accessed with message: {request.message}, session_id: {request.session_id}, patient_id: {request.patient_id}"
     )
 
     try:
@@ -150,7 +151,9 @@ async def chat(request: ChatRequest):
         # Get or create chat history for this session
         if session_id not in chat_sessions:
             logger.info(f"Creating new chat history for session: {session_id}")
-            chat_sessions[session_id] = chat_service.create_new_chat_history()
+            chat_sessions[session_id] = chat_service.create_new_chat_history(
+                request.patient_id
+            )
         else:
             logger.info(f"Using existing chat history for session: {session_id}")
 

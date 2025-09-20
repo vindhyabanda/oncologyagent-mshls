@@ -131,9 +131,11 @@ class ChatService:
             logger.error(f"Failed to initialize chat service: {str(e)}", exc_info=True)
             raise RuntimeError(f"Failed to initialize chat service: {str(e)}")
 
-    def create_new_chat_history(self) -> ChatHistory:
+    def create_new_chat_history(self, patient_id: Optional[str] = None) -> ChatHistory:
         """Create a new chat history with system prompt."""
-        logger.info("Creating new chat history with system prompt")
+        logger.info(
+            f"Creating new chat history with system prompt for patient_id: {patient_id}"
+        )
         history = ChatHistory()
         history.add_message(
             ChatMessageContent(
