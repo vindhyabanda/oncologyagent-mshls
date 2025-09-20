@@ -7,3 +7,5 @@ httpx==0.25.2
 azure-identity==1.15.0
 semantic-kernel>=1.30.0
 requests>=2.31.0
+jupyter>=1.0.0
+ipykernel>=6.25.0
