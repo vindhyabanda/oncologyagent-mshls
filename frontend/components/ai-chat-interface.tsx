@@ -1,5 +1,6 @@
 'use client';
 
+import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -202,7 +203,14 @@ export function AIChatInterface({ patientId, patientData }: AIChatInterfaceProps
                         : 'bg-muted'
                     }`}
                   >
-                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                    {message.role === 'assistant' ? (
+                      <MarkdownRenderer 
+                        content={message.content} 
+                        className="text-sm [&_a]:text-blue-600 [&_a:hover]:text-blue-800" 
+                      />
+                    ) : (
+                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 px-1">
                     {formatTime(message.timestamp)}
