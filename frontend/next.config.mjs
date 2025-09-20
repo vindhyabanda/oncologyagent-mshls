@@ -9,6 +9,18 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    esmExternals: true,
+  },
+  transpilePackages: ['@niivue/niivue'],
+  webpack: (config, { isServer }) => {
+    // Mark niivue as external for SSR to avoid server-side issues
+    if (isServer) {
+      config.externals.push('@niivue/niivue');
+    }
+
+    return config;
+  },
   async headers() {
     return [
       {
