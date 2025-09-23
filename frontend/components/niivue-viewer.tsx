@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
-import { Niivue } from '@niivue/niivue'
+import { loadNiivue } from '../lib/niivue-loader'
 
 interface NiivueViewerProps {
   url: string
@@ -17,16 +17,35 @@ export default function NiivueViewer({ url, overlayUrl, height = 480, fullWidth 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<string>('idle')
   const [details, setDetails] = useState<string>('')
-  const nvRef = useRef<Niivue | null>(null)
+  const nvRef = useRef<any | null>(null)
 
   console.log('NiivueViewer: component rendered with props', { url, overlayUrl });
 
   useEffect(() => {
-    let nv: Niivue | null = null
+    let nv: any | null = null
 
     const init = async () => {
       setStatus('initializing')
       console.log('NiivueViewer: initializing with URL:', url)
+
+      // Only run on client side
+      if (typeof window === 'undefined') {
+        setStatus('error: Server-side rendering not supported')
+        return;
+      }
+
+      // Load Niivue using the utility loader
+      let Niivue: any;
+      try {
+        console.log('NiivueViewer: loading Niivue...');
+        const niivueModule = await loadNiivue();
+        Niivue = niivueModule.Niivue;
+        console.log('NiivueViewer: Niivue loaded successfully');
+      } catch (err) {
+        console.error('NiivueViewer: Failed to load Niivue:', err);
+        setStatus('error: Failed to load Niivue - ' + (err as Error).message);
+        return;
+      }
 
       // First, test if we can fetch the URL
       try {

@@ -3,6 +3,9 @@
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspaces/hack2025_oncoagent",
+  "mounts": [
+    "source=/home/azureuser/data,target=/home/codespace/data,type=bind"
+  ],
   "shutdownAction": "stopCompose",
   "customizations": {
     "vscode": {
@@ -10,13 +13,14 @@
         "ms-python.python",
         "ms-python.pylint",
         "ms-python.black-formatter",
+        "ms-toolsai.jupyter",
         "bradlc.vscode-tailwindcss",
         "esbenp.prettier-vscode",
         "ms-vscode.vscode-typescript-next",
         "ms-vscode.vscode-json"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.defaultInterpreterPath": "/workspaces/hack2025_oncoagent/.venv/bin/python",
         "python.formatting.provider": "black",
         "editor.formatOnSave": true,
         "editor.codeActionsOnSave": {

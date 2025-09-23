@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     volumes:
       - ../..:/workspaces:cached
+      - frontend_node_modules:/workspaces/hack2025_oncoagent/frontend/node_modules
+      - frontend_next_cache:/workspaces/hack2025_oncoagent/frontend/.next
     command: sleep infinity
     networks:
       - oncoagent-network
@@ -27,16 +29,20 @@ services:
 
   backend:
     build:
-      context: ../backend
-      dockerfile: Dockerfile.dev
+      context: ..
+      dockerfile: backend/Dockerfile.dev
     ports:
       - "8000:8000"
     volumes:
       - ../backend:/app
+      - ../text:/app/text
+      - ../.env:/app/.env
     environment:
       - PYTHONPATH=/app
       - PYTHONDONTWRITEBYTECODE=1
       - PYTHONUNBUFFERED=1
+    env_file:
+      - ../.env
     networks:
       - oncoagent-network
 
@@ -46,3 +52,4 @@ networks:
 
 volumes:
   frontend_node_modules:
+  frontend_next_cache:

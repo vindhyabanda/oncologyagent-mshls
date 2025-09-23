@@ -125,6 +125,47 @@ This is a foundation ready for:
    - Advanced oncology-specific features
    - File upload capabilities
 
+## Docker Architecture & Named Volumes
+
+### Important: Frontend Node Modules Volume
+
+The dev container setup uses a **named volume** for frontend dependencies:
+
+```yaml
+volumes:
+  - ../frontend:/app                          # Bind-mount source code
+  - frontend_node_modules:/app/node_modules   # Named volume for dependencies
+```
+
+**This is intentional and solves npm permission issues.**
+
+### Why Named Volumes Matter
+
+Without the named volume, you would encounter permission errors:
+```bash
+npm ERR! code EACCES
+npm ERR! Error: EACCES: permission denied, mkdir '/workspaces/hack2025_oncoagent/frontend/node_modules/@types'
+```
+
+### Benefits of This Architecture
+
+- ✅ **No Permission Issues**: Dependencies managed entirely within Docker
+- ✅ **Better Performance**: Avoids syncing thousands of small files
+- ✅ **Source Code Sync**: Your code changes are still instantly reflected
+- ✅ **Cross-Platform**: Works consistently on Windows, macOS, and Linux
+
+### When Dependencies Change
+
+If you update the frontend framework or dependencies and see "command not found" errors:
+
+```bash
+# DON'T remove the named volume from docker-compose.yml
+# DO rebuild with fresh dependencies:
+docker-compose -f .devcontainer/docker-compose.yml down
+docker volume rm devcontainer_frontend_node_modules
+docker-compose -f .devcontainer/docker-compose.yml up --build -d
+```
+
 ## Troubleshooting
 
 ### Common Issues
