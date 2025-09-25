@@ -1,7 +1,8 @@
 import fs from 'fs';
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
-import { getDataPath, validateDataMount } from '../../../../lib/data-validation';
+import { getDataPath } from '../../../../lib/data-validation';
+import { validateDataMount } from '../../../../lib/server-validation';
 
 export async function GET(
   request: NextRequest,

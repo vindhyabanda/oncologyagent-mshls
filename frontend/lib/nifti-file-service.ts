@@ -1,8 +1,6 @@
 // NIfTI File and Overlay Service
 // Provides access to NIfTI files and AI-generated overlays
 
-import { logDataMountStatus } from './data-validation';
-
 export interface NiftiSeries {
   id: string;
   seriesId: string;
@@ -61,12 +59,6 @@ export class NiftiFileService {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
-
-    // Log data mount status for debugging
-    if (typeof window === 'undefined') {
-      // Only log on server-side to avoid console spam in browser
-      logDataMountStatus();
-    }
 
     // Check for available NIfTI series for known patients
     await this.scanForNiftiSeries();
