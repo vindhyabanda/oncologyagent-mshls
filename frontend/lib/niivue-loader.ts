@@ -16,7 +16,7 @@ export async function loadNiivue(): Promise<any> {
     // Use script tag loading for UMD module
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/niivue-0.62.1.umd.js';
+      script.src = '/niivue.min.js'; // Use the standardized filename
       script.onload = () => {
         // Check for various global exports that Niivue might use
         // @ts-ignore
