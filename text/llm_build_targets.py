@@ -86,7 +86,7 @@ async def call_model_for_stage(
             model=deployment,
             messages=messages,
             reasoning_effort="low",
-            max_completion_tokens=50000,
+            max_completion_tokens=100000,
         )
         if use_schema:
             kwargs["response_format"] = {
@@ -238,6 +238,7 @@ async def main_async():
     parser.add_argument("--max_words", type=int, default=10000, help="Maximum number of words from notes to include in prompt")
     parser.add_argument("--http-timeout", type=int, default=120, help="HTTP client timeout seconds (low-level request timeout)")
     parser.add_argument("-n", default=1, type=int, help="Maximum Number of patients to process ")
+    parser.add_argument("--patient-id", default="", type=str, help="Process only this patient ID (for testing)")
     args = parser.parse_args()
 
     # NEW: central env load + validation
@@ -250,7 +251,9 @@ async def main_async():
     client = build_azure_client(http_timeout=args.http_timeout)
     with open(args.file_output, "w", encoding="utf-8") as fout:
         for idx, notes_colleciton in enumerate(patient_notes_collection.collections):
-            if idx >= args.n:  # enforce limit before processing
+            if args.patient_id and notes_colleciton.patient_id != args.patient_id:
+                continue  # skip non-matching patient IDs
+            if idx >= args.n and args.patient_id == "":  # enforce limit before processing
                 logger.info(f"Processed maximum of {args.n} patients. Stopping.")
                 break
             logger.info(f"Processing patient ID: {notes_colleciton.patient_id} with {len(notes_colleciton.notes)} notes")
