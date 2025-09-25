@@ -1,12 +1,23 @@
+import fs from 'fs';
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'path';
-import fs from 'fs';
+import { getDataPath, validateDataMount } from '../../../../lib/data-validation';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { path: string[] } }
 ): Promise<NextResponse> {
   try {
+    // Validate data mount first
+    const mountValidation = validateDataMount();
+    if (!mountValidation.valid) {
+      console.error('NIfTI API: Data mount validation failed:', mountValidation.message);
+      return NextResponse.json({ 
+        error: 'Data mount not available',
+        details: mountValidation.message 
+      }, { status: 503 });
+    }
+
     const pathSegments = params.path;
     
     // Handle different types of requests:
@@ -22,8 +33,9 @@ export async function GET(
     const seriesPath = pathSegments[1]; // e.g., "series_1"
     const fileType = pathSegments[2]; // undefined, "overlay", or "metrics"
 
-    // Base directory for NIfTI outputs
-    const baseDir = path.join(process.cwd(), '..', 'nifti_output', patientId, seriesPath);
+    // Base directory for NIfTI outputs - use centralized data path function
+    const dataPath = getDataPath();
+    const baseDir = path.join(dataPath, patientId, seriesPath);
     
     let filePath: string;
     let contentType: string;
@@ -54,6 +66,7 @@ export async function GET(
       
       if (!filePath) {
         console.log(`No NIfTI file found in: ${baseDir}`);
+        console.log(`Data path: ${dataPath}`);
         console.log(`Tried files:`, possibleFiles);
         return NextResponse.json({ error: 'NIfTI file not found' }, { status: 404 });
       }
@@ -121,6 +134,12 @@ export async function HEAD(
   { params }: { params: { path: string[] } }
 ): Promise<NextResponse> {
   try {
+    // Validate data mount first
+    const mountValidation = validateDataMount();
+    if (!mountValidation.valid) {
+      return new NextResponse(null, { status: 503 });
+    }
+
     const pathSegments = params.path;
     
     if (pathSegments.length < 2) {
@@ -131,7 +150,9 @@ export async function HEAD(
     const seriesPath = pathSegments[1];
     const fileType = pathSegments[2];
 
-    const baseDir = path.join(process.cwd(), '..', 'nifti_output', patientId, seriesPath);
+    // Use the same data path configuration as GET handler
+    const dataPath = getDataPath();
+    const baseDir = path.join(dataPath, patientId, seriesPath);
     
     let filePath: string;
 

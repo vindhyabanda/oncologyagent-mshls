@@ -1,6 +1,8 @@
 // NIfTI File and Overlay Service
 // Provides access to NIfTI files and AI-generated overlays
 
+import { logDataMountStatus } from './data-validation';
+
 export interface NiftiSeries {
   id: string;
   seriesId: string;
@@ -59,6 +61,12 @@ export class NiftiFileService {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
+
+    // Log data mount status for debugging
+    if (typeof window === 'undefined') {
+      // Only log on server-side to avoid console spam in browser
+      logDataMountStatus();
+    }
 
     // Check for available NIfTI series for known patients
     await this.scanForNiftiSeries();
@@ -164,8 +172,16 @@ export class NiftiFileService {
   private async fileExists(path: string): Promise<boolean> {
     try {
       const response = await fetch(path, { method: 'HEAD' });
+      if (response.status === 503) {
+        console.warn('NIfTI File Service: Data mount not available, retrying...');
+        // Retry once after a short delay for data mount issues
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const retryResponse = await fetch(path, { method: 'HEAD' });
+        return retryResponse.ok;
+      }
       return response.ok;
-    } catch {
+    } catch (error) {
+      console.warn(`NIfTI File Service: Error checking file existence for ${path}:`, error);
       return false;
     }
   }
